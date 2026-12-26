@@ -23,6 +23,8 @@ jobs:
       - run: uv sync --locked --dev
       - run: uv run ruff check src tests
       - run: uv run pytest -q
+        env:
+          ATTEST_SLOW: "1"
   secrets-scan:
     runs-on: ubuntu-latest
     steps:

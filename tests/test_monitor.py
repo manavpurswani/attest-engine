@@ -139,21 +139,45 @@ def test_rule_with_too_few_outcomes_is_left_alone(ledger, clock):
     assert monitor.check_rules(ledger, "demo", rows, KillPolicy(), clock.now(), FAST) == []
 
 
-def test_overlay_reported_not_useful_after_enough_trades(ledger, clock):
+def test_overlay_is_judged_once_at_the_registered_point(ledger, clock):
     book(ledger)
+    pol = KillPolicy(judge_overlay_after_trades=200)
     st = switches.state(ledger, "demo")
     rows = rows_with(0.0, n_dates=80)
-    few = monitor.check_overlay_useful(ledger, "demo", rows[:50], st,
-                                       KillPolicy(judge_overlay_after_trades=200), FAST)
-    assert few == []
-    found = monitor.check_overlay_useful(ledger, "demo", rows, st,
-                                         KillPolicy(judge_overlay_after_trades=200), FAST)
-    assert found and found[0].action == "overlay_not_useful"
+    assert monitor.check_overlay_useful(ledger, "demo", rows[:50], st, pol, FAST) == []
+    found = monitor.check_overlay_useful(ledger, "demo", rows, st, pol, FAST)
+    assert [f.action for f in found] == ["overlay_not_useful"] and not found[0].active
     monitor.apply(ledger, "demo", found)
-    assert switches.state(ledger, "demo").overlay_not_useful
-    good = rows_with(0.05, n_dates=80)
-    assert monitor.check_overlay_useful(ledger, "demo", good, st,
-                                        KillPolicy(judge_overlay_after_trades=200), FAST) == []
+    st = switches.state(ledger, "demo")
+    assert st.overlay_not_useful and st.overlay_verdict["numbers"]["traded"] == 480
+    # Later, better data does not overturn the registered judgment.
+    good = rows_with(0.05, n_dates=120)
+    again = monitor.check_overlay_useful(ledger, "demo", good, st, pol, FAST)
+    assert again[0].active and again[0].action == "overlay_not_useful"
+
+
+def test_positive_judgment_is_recorded_too(ledger, clock):
+    book(ledger)
+    pol = KillPolicy(judge_overlay_after_trades=200)
+    found = monitor.check_overlay_useful(ledger, "demo", rows_with(0.05, n_dates=80),
+                                         switches.state(ledger, "demo"), pol, FAST)
+    assert found[0].action == "overlay_judged_useful"
+    monitor.apply(ledger, "demo", found)
+    st = switches.state(ledger, "demo")
+    assert st.overlay_verdict["action"] == "overlay_judged_useful"
+    assert st.overlay_not_useful is None
+
+
+def test_underpowered_sample_is_not_judged(ledger, clock):
+    book(ledger)
+    rows = rows_with(0.0, n_dates=80)
+    for r in rows:  # almost nothing confirmed
+        if r["labels"]["r1@v1"]["label"] == "confirmed" and int(r["idea_id"].split("-")[0]) > 5:
+            r["labels"]["r1@v1"]["label"] = "neutral"
+    found = monitor.check_overlay_useful(ledger, "demo", rows, switches.state(ledger, "demo"),
+                                         KillPolicy(judge_overlay_after_trades=200), FAST)
+    assert found[0].trigger == "overlay_judgment_waiting" and found[0].active
+    assert monitor.apply(ledger, "demo", found) == []
 
 
 def test_unknown_or_unscoped_actions_are_refused(ledger):

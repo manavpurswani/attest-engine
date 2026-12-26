@@ -29,6 +29,7 @@ ACTIONS: dict[str, tuple[str, bool]] = {
     "quarantine_feed": ("quarantine", True),
     "release_feed": ("quarantine", False),
     "overlay_not_useful": ("verdict", True),
+    "overlay_judged_useful": ("verdict", True),
 }
 FEED_SCOPED = frozenset({"pause_labels", "resume_labels", "quarantine_feed", "release_feed"})
 NEEDS_REVIEW = frozenset({"resume_trades", "unfreeze_overlay", "release_feed"})
@@ -41,6 +42,8 @@ class SwitchState:
     labels_paused: dict[str, str] = field(default_factory=dict)
     quarantined: dict[str, str] = field(default_factory=dict)
     overlay_not_useful: dict[str, Any] | None = None
+    #: the one-time judgment at the pre-registered number of paper trades, either way
+    overlay_verdict: dict[str, Any] | None = None
 
     def blocked_feeds(self) -> dict[str, str]:
         """Feeds the overlay must not read right now, with the reason."""
@@ -52,7 +55,8 @@ class SwitchState:
         return {"trades_paused": self.trades_paused, "overlay_frozen": self.overlay_frozen,
                 "labels_paused": dict(self.labels_paused),
                 "quarantined": dict(self.quarantined),
-                "overlay_not_useful": self.overlay_not_useful}
+                "overlay_not_useful": self.overlay_not_useful,
+                "overlay_verdict": self.overlay_verdict}
 
 
 def state(ledger: Ledger, book_id: str) -> SwitchState:
@@ -75,7 +79,10 @@ def state(ledger: Ledger, book_id: str) -> SwitchState:
                 st.quarantined[b["feed"]] = reason
             else:
                 st.quarantined.pop(b["feed"], None)
-        elif what == "verdict":
-            st.overlay_not_useful = {"trigger": b["trigger"], "detail": b.get("detail"),
-                                     "recorded_at": e.recorded_at.isoformat()}
+        elif what == "verdict" and st.overlay_verdict is None:  # judged once only
+            st.overlay_verdict = {"action": b["action"], "trigger": b["trigger"],
+                                  "detail": b.get("detail"), "numbers": b.get("numbers"),
+                                  "recorded_at": e.recorded_at.isoformat()}
+            if b["action"] == "overlay_not_useful":
+                st.overlay_not_useful = st.overlay_verdict
     return st

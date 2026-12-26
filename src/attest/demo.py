@@ -88,7 +88,7 @@ def demo_mandate(book_id: str) -> dict:
         "allowed_feeds": ["synthetic_prices", "synthetic_fundamentals", "synthetic_activity"],
         "evaluation_plan": {"min_per_group": 30, "min_effect": 0.005, "alpha": 0.05},
         "kill_rules": {"max_silence_hours": 48, "max_quality_incidents": 3,
-                       "judge_overlay_after_trades": 150, "retire_min_per_group": 30},
+                       "judge_overlay_after_trades": 200, "retire_min_per_group": 30},
     }
 
 

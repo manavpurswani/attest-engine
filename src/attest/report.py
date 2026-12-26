@@ -237,6 +237,10 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
     golive = ledger.entries(book_id, kinds=("golive_criteria",))
 
     verdict = _reasons(pooled)
+    st = switches.state(ledger, book_id)
+    if st.overlay_verdict is not None:
+        verdict += (f" The pre-registered judgment ({_verdict_text(st)}) is the test result; "
+                    "outcomes after it are reported as exploration.")
     trust = Section("Can this be trusted?", [
         Callout("verdict", f"Overlay: {pooled.conclusion}. Base layer: {base.verdict}.",
                 verdict),
@@ -249,6 +253,7 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
              "trades"],
             ["Labels written before their outcome", f"{n_ok} of {n_lab}"],
             ["Ledger hash chain", "intact" if not chain else f"BROKEN: {chain[0]}"],
+            ["Pre-registered overlay judgment", _verdict_text(st)],
             ["Go-live criteria", f"written {golive[0].recorded_at:%Y-%m-%d}" if golive
              else "not written yet"],
             ["Evaluation plan", f"at least {plan.min_per_group} per group, smallest effect "
@@ -310,7 +315,6 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
         Table(["Slice", "Confirmed", "Neutral", "Confirmed minus neutral"], stab,
               numeric={1, 2, 3})])
 
-    st = switches.state(ledger, book_id)
     ks = [Para("Kill rules are part of the mandate and act through the ledger.")]
     ks.append(_switch_table(st))
     if findings:
@@ -334,14 +338,22 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
                   [trust, base_sec, ov_sec, rules_sec, stab_sec, ks_sec, mind, method])
 
 
+def _verdict_text(st: switches.SwitchState) -> str:
+    v = st.overlay_verdict
+    if v is None:
+        return "not reached yet"
+    word = "not useful" if v["action"] == "overlay_not_useful" else "useful"
+    n = (v.get("numbers") or {}).get("traded")
+    return f"{word}, judged {v['recorded_at'][:10]}" + (f" after {n} paper trades" if n else "")
+
+
 def _switch_table(st: switches.SwitchState) -> Table:
     return Table(["Switch", "State"], [
         ["New paper trades", f"paused: {st.trades_paused}" if st.trades_paused else "running"],
         ["Overlay", f"frozen: {st.overlay_frozen}" if st.overlay_frozen else "running"],
         ["Labels paused for feeds", ", ".join(st.labels_paused) or "none"],
         ["Quarantined feeds", ", ".join(st.quarantined) or "none"],
-        ["Overlay judged not useful", st.overlay_not_useful["recorded_at"][:10]
-         if st.overlay_not_useful else "no"],
+        ["Pre-registered overlay judgment", _verdict_text(st)],
     ])
 
 

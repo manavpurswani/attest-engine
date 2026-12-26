@@ -230,25 +230,45 @@ def check_rules(ledger: Ledger, book_id: str, rows: list[dict[str, Any]], policy
 def check_overlay_useful(ledger: Ledger, book_id: str, rows: list[dict[str, Any]],
                          st: switches.SwitchState, policy: KillPolicy,
                          plan: EvalPlan) -> list[Finding]:
-    if st.overlay_not_useful is not None:
-        return [Finding("overlay_not_useful", "overlay_not_useful",
-                        str(st.overlay_not_useful.get("detail")), active=True)]
+    """Judge the overlay once, at the pre-registered number of paper trades.
+
+    The judgment waits until confirmed and neutral each have the planned number of
+    outcomes, so an underpowered sample is never called a verdict. Whatever the
+    answer, it is written once and later data never overturns it: results after the
+    judgment point are reported, but they are exploration, not the test.
+    """
+    if st.overlay_verdict is not None:
+        v = st.overlay_verdict
+        return [Finding("overlay_judged", v["action"], str(v.get("detail")), active=True)]
     traded = [r for r in rows if r["outcome"] and r["outcome"].get("traded")]
     if len(traded) < policy.judge_overlay_after_trades:
         return []
     tests = evaluate_overlay(rows, rules_tried=ledger.rules_tried(book_id), plan=plan)
     pooled = next(t for t in tests if t.name == POOLED)
+    nc, nn = pooled.groups["confirmed"].n, pooled.groups["neutral"].n
+    nums = {"traded": len(traded), "conclusion": pooled.conclusion, "n_confirmed": nc,
+            "n_neutral": nn, "diff": pooled.diff_confirmed.get("mean"),
+            "ci": pooled.diff_confirmed.get("ci"), "p_adjusted": pooled.p_adjusted}
+    if min(nc, nn) < plan.min_per_group:
+        return [Finding("overlay_judgment_waiting", "none",
+                        f"{len(traded)} paper trades reached, but confirmed ({nc}) and neutral "
+                        f"({nn}) need {plan.min_per_group} outcomes each before the overlay "
+                        "is judged.", numbers=nums, active=True)]
     if pooled.conclusion == "positive":
-        return []
-    return [Finding("overlay_not_useful", "overlay_not_useful",
+        return [Finding("overlay_judged", "overlay_judged_useful",
+                        f"After {len(traded)} paper trades, confirmed ideas beat neutral ones "
+                        f"after costs ({pct_s(nums['diff'])}, corrected p "
+                        f"{nums['p_adjusted']:.3f}). This is the pre-registered judgment; it "
+                        "is written once.", numbers=nums)]
+    return [Finding("overlay_judged", "overlay_not_useful",
                     f"After {len(traded)} paper trades, confirmed ideas do not beat neutral "
                     f"ones after costs (pooled result: {pooled.conclusion}). The overlay is "
                     "reported as not useful. This is a finished, valid result.",
-                    numbers={"traded": len(traded), "conclusion": pooled.conclusion,
-                             "diff": pooled.diff_confirmed.get("mean"),
-                             "ci": pooled.diff_confirmed.get("ci"),
-                             "p_adjusted": pooled.p_adjusted},
-                    active=st.overlay_not_useful is not None)]
+                    numbers=nums)]
+
+
+def pct_s(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:+.2%}"
 
 
 # ----------------------------------------------------------------------- driver
