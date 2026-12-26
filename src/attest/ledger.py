@@ -173,7 +173,9 @@ class Ledger:
         self.feed_roles = feed_roles
         self.read_only = read_only
         if read_only:
-            self.conn = sqlite3.connect(f"file:{self.path}?mode=ro", uri=True,
+            if not self.path.exists():
+                raise LedgerError(f"no ledger at {self.path}")
+            self.conn = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True,
                                         check_same_thread=False)
         else:
             self.path.parent.mkdir(parents=True, exist_ok=True)

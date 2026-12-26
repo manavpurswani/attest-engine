@@ -180,3 +180,16 @@ def test_read_only_store_cannot_write(tmp_path, clock):
     ro = EvidenceStore(tmp_path, read_only=True)
     with pytest.raises(Exception, match="read-only|readonly"):
         ro.put_raw("synthetic_activity", "x", {}, b"x", terms_ref=TERMS)
+
+
+def test_read_only_open_works_with_spaces_in_path_and_refuses_writes(tmp_path, clock):
+    from attest.store import EvidenceStore, StoreError
+
+    d = tmp_path / "dir with spaces"
+    EvidenceStore(d, clock=clock).close()
+    ro = EvidenceStore(d, clock=clock, read_only=True)
+    with pytest.raises((StoreError, sqlite3.OperationalError)):
+        ro.put_raw("usgs_earthquakes", "x", {}, b"x", terms_ref="t")
+    with pytest.raises(sqlite3.OperationalError):
+        ro.conn.execute("CREATE TABLE sneaky (x)")
+    ro.close()

@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.scripts]
-attest = "attest.cli:app"
+attest = "attest.cli:run"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.8", "hypothesis>=6.120", "pip-licenses>=5.0"]

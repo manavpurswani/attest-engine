@@ -324,7 +324,7 @@ class EvidenceStore:
         if read_only:
             if not self.db_path.exists():
                 raise StoreError(f"no evidence store at {self.db_path}")
-            uri = f"file:{self.db_path}?mode=ro"
+            uri = f"{self.db_path.resolve().as_uri()}?mode=ro"
             self.conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
         else:
             self.data_dir.mkdir(parents=True, exist_ok=True)
