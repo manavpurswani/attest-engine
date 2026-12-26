@@ -19,7 +19,9 @@ evidence table, and raw blobs are verified against their hash on every read.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
+import shutil
 import sqlite3
 from collections.abc import Iterable, Sequence
 from contextlib import contextmanager
@@ -405,13 +407,65 @@ class EvidenceStore:
             )
         return RawRef(raw_id=raw_id, body_sha256=sha, ingestion_time=now)
 
+    def put_raw_file(self, feed_id: str, endpoint: str, params: dict[str, Any], src: Path,
+                     *, terms_ref: str, http_status: int | None = None,
+                     content_type: str | None = None, run_id: str | None = None) -> RawRef:
+        """Store a large, already-compressed download (e.g. a zip) as-is, without gzip.
+
+        ``src`` is moved into the store; its hash is computed while streaming.
+        """
+        if self.read_only:
+            raise StoreError("store opened read-only")
+        now = self._now()
+        h = hashlib.sha256()
+        size = 0
+        with open(src, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+                size += len(chunk)
+        sha = h.hexdigest()
+        path = self._blob_path(feed_id, sha, now).with_suffix(".bin")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            Path(src).unlink()
+        else:
+            shutil.move(str(src), path)
+            path.chmod(0o444)
+        raw_id = new_id("raw")
+        with self._tx() as c:
+            c.execute(
+                "INSERT INTO raw_responses VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (raw_id, feed_id, endpoint, canonical_json(params), http_status, content_type,
+                 sha, size, str(path.relative_to(self.data_dir)), iso(now), run_id,
+                 terms_ref),
+            )
+        return RawRef(raw_id=raw_id, body_sha256=sha, ingestion_time=now)
+
+    def raw_path(self, raw_id: str, verify: bool = True) -> Path:
+        """Path of a stored blob (for streaming parsers of large files)."""
+        row = self.conn.execute(
+            "SELECT blob_path, body_sha256 FROM raw_responses WHERE raw_id = ?", (raw_id,)
+        ).fetchone()
+        if row is None:
+            raise StoreError(f"no raw response {raw_id}")
+        path = self.data_dir / row["blob_path"]
+        if verify:
+            self._verify_blob(path, row["body_sha256"], keep=False)
+        return path
+
     @staticmethod
-    def _verify_blob(path: Path, sha: str) -> bytes:
-        with gzip.open(path, "rb") as gz:
-            body = gz.read()
-        if sha256_hex(body) != sha:
+    def _verify_blob(path: Path, sha: str, keep: bool = True) -> bytes:
+        h = hashlib.sha256()
+        chunks: list[bytes] = []
+        opener = gzip.open if path.suffix == ".gz" else open
+        with opener(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+                if keep:
+                    chunks.append(chunk)
+        if h.hexdigest() != sha:
             raise InvariantViolation(f"raw blob {path} does not match its recorded hash")
-        return body
+        return b"".join(chunks)
 
     def read_raw(self, raw_id: str) -> bytes:
         row = self.conn.execute(
@@ -426,7 +480,8 @@ class EvidenceStore:
         bad = []
         for row in self.conn.execute("SELECT raw_id, blob_path, body_sha256 FROM raw_responses"):
             try:
-                self._verify_blob(self.data_dir / row["blob_path"], row["body_sha256"])
+                self._verify_blob(self.data_dir / row["blob_path"], row["body_sha256"],
+                                  keep=False)
             except (OSError, InvariantViolation):
                 bad.append(row["raw_id"])
         return bad

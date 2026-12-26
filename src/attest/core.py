@@ -10,6 +10,7 @@ Two rules live here because everything else leans on them:
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -128,8 +129,12 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:20]}"
 
 
+@functools.cache
 def code_version() -> str:
-    """The code version recorded in lineage: git commit if available, else package version."""
+    """The code version recorded in lineage: git commit if available, else package version.
+
+    Computed once per process.
+    """
     env = os.environ.get("ATTEST_CODE_VERSION")
     if env:
         return env

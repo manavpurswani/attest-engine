@@ -1,0 +1,27 @@
+# Default collector options. Copy to data/private/collectors.yaml to change them.
+# Airport coordinates come from OurAirports (public domain data,
+# https://ourairports.com/data/), read 2026-12-26.
+
+adsblol_aircraft:
+  places:
+    - {id: KATL, name: Hartsfield Jackson Atlanta International, lat: 33.6367, lon: -84.4281, radius_nm: 15}
+    - {id: KDFW, name: Dallas Fort Worth International, lat: 32.8968, lon: -97.0380, radius_nm: 15}
+    - {id: KORD, name: Chicago O'Hare International, lat: 41.9786, lon: -87.9048, radius_nm: 15}
+    - {id: EKCH, name: Copenhagen Kastrup, lat: 55.6179, lon: 12.6560, radius_nm: 15}
+
+usgs_earthquakes:
+  min_magnitude: 4.5
+
+nasa_firms:
+  source: VIIRS_SNPP_NRT
+  # west,south,east,north. Default: a box over the US corn belt (approximate).
+  bbox: "-100,36,-82,46"
+
+dma_ais:
+  ship_types: [Tanker]
+
+sec_companyfacts:
+  tickers: [DAL, UAL, LUV, XOM, CVX]
+
+sec_submissions:
+  tickers: [DAL, UAL, LUV, XOM, CVX]
