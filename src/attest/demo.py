@@ -25,8 +25,10 @@ from pathlib import Path
 
 import numpy as np
 
+from attest import monitor
 from attest.books import create_book, register_rule
 from attest.core import SimulatedClock, hash_obj, iso
+from attest.evaluate import EvalPlan
 from attest.ledger import Ledger
 from attest.paper import BookConfig, CostModel, close_time, decide, settle
 from attest.registry import Registry, load_registry
@@ -85,6 +87,8 @@ def demo_mandate(book_id: str) -> dict:
                    "holding_days": 20, "max_open_positions": 10},
         "allowed_feeds": ["synthetic_prices", "synthetic_fundamentals", "synthetic_activity"],
         "evaluation_plan": {"min_per_group": 30, "min_effect": 0.005, "alpha": 0.05},
+        "kill_rules": {"max_silence_hours": 48, "max_quality_incidents": 3,
+                       "judge_overlay_after_trades": 150, "retire_min_per_group": 30},
     }
 
 
@@ -119,6 +123,10 @@ def run_demo(data_dir: Path, params: DemoParams = DemoParams(), *,
                      fundamentals_feed="synthetic_fundamentals", trade_types=tickers,
                      top_n=8, holding_days=20, max_open_positions=10,
                      costs=CostModel())
+
+    policy = monitor.KillPolicy.from_mandate(mandate)
+    plan = EvalPlan.from_mandate(mandate)
+    silence = {f: policy.silence_limit(f) for f in ("synthetic_activity",)}
 
     # ---- latent world -------------------------------------------------------------
     total_days = int(params.years * 365)
@@ -177,8 +185,13 @@ def run_demo(data_dir: Path, params: DemoParams = DemoParams(), *,
                                    "v": float(v)}, entity_type="ticker", entity_id=t)
                 for t, px, v in zip(names, price, vols, strict=True)], {"d": d.isoformat()})
             if d >= next_rebalance:
+                clock.set(close_time(d) + timedelta(hours=2) - timedelta(minutes=5))
+                monitor.apply(ledger, book_id, monitor.check(
+                    store, registry, ledger, book_id, now=clock.now(), policy=policy,
+                    plan=plan, max_open_positions=cfg.max_open_positions))
                 clock.set(close_time(d) + timedelta(hours=2))
-                written = decide(store, registry, ledger, cfg, decision_time=clock.now())
+                written = decide(store, registry, ledger, cfg, decision_time=clock.now(),
+                                 max_silence=silence)
                 ideas += len(written)
                 next_rebalance = d + timedelta(days=params.rebalance_every_days)
                 if progress:

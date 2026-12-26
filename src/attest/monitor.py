@@ -230,6 +230,9 @@ def check_rules(ledger: Ledger, book_id: str, rows: list[dict[str, Any]], policy
 def check_overlay_useful(ledger: Ledger, book_id: str, rows: list[dict[str, Any]],
                          st: switches.SwitchState, policy: KillPolicy,
                          plan: EvalPlan) -> list[Finding]:
+    if st.overlay_not_useful is not None:
+        return [Finding("overlay_not_useful", "overlay_not_useful",
+                        str(st.overlay_not_useful.get("detail")), active=True)]
     traded = [r for r in rows if r["outcome"] and r["outcome"].get("traded")]
     if len(traded) < policy.judge_overlay_after_trades:
         return []
@@ -238,7 +241,7 @@ def check_overlay_useful(ledger: Ledger, book_id: str, rows: list[dict[str, Any]
     if pooled.conclusion == "positive":
         return []
     return [Finding("overlay_not_useful", "overlay_not_useful",
-                    f"after {len(traded)} paper trades, confirmed ideas do not beat neutral "
+                    f"After {len(traded)} paper trades, confirmed ideas do not beat neutral "
                     f"ones after costs (pooled result: {pooled.conclusion}). The overlay is "
                     "reported as not useful. This is a finished, valid result.",
                     numbers={"traded": len(traded), "conclusion": pooled.conclusion,
