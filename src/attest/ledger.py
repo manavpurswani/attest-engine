@@ -508,8 +508,21 @@ class Ledger:
             raise InvariantViolation("go-live criteria are never edited")
 
     def _check_kill_switch(self, book_id: str, b: dict[str, Any], now: datetime) -> None:
+        from attest.switches import ACTIONS, FEED_SCOPED, NEEDS_REVIEW
+
         if not b.get("trigger") or not b.get("action"):
             raise InvariantViolation("a kill-switch entry needs a trigger and an action")
+        if b["action"] not in ACTIONS:
+            raise InvariantViolation(f"unknown kill-switch action {b['action']!r}")
+        if b["action"] in FEED_SCOPED and not b.get("feed"):
+            raise InvariantViolation(f"{b['action']} needs the feed it applies to")
+        if b["action"] in NEEDS_REVIEW:
+            ref = b.get("review")
+            target = self.get(book_id, ref) if ref else None
+            if target is None or target.kind != "review_note":
+                raise InvariantViolation(
+                    f"{b['action']} needs a written review: point `review` at a review_note "
+                    "entry in this book")
 
     def _check_report_published(self, book_id: str, b: dict[str, Any], now: datetime) -> None:
         if not b.get("report_sha256") or not b.get("kind"):

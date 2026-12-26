@@ -82,6 +82,18 @@ def test_blocked_feed_sends_no_request_and_logs_blocked(store, registry):
     assert store.runs("opensky_aircraft")[0]["status"] == "blocked"
 
 
+def test_overdue_terms_check_blocks_collection(tmp_path, registry):
+    from attest.core import SimulatedClock
+    from attest.store import EvidenceStore
+
+    checked = registry.get("usgs_earthquakes").checked
+    late = SimulatedClock(datetime.combine(checked + timedelta(days=120), datetime.min.time(),
+                                           tzinfo=UTC))
+    st = EvidenceStore(tmp_path / "late", clock=late)
+    rep = run_collector(USGSEarthquakes(client(no_network), sleep=nosleep), st, registry)
+    assert rep.status == "blocked" and "Re-read the terms page" in rep.errors[0]
+
+
 def test_missing_key_is_blocked_with_plain_reason(store, registry):
     rep = run_collector(NasaFirms(client(no_network), key=None, sleep=nosleep), store, registry)
     assert rep.status == "blocked" and "FIRMS_MAP_KEY" in rep.errors[0]

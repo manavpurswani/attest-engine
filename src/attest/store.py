@@ -805,6 +805,19 @@ class EvidenceStore:
         return [dict(r) for r in self.conn.execute(sql, params)]
 
     # ----------------------------------------------------------------- stats
+    def last_ingested(self, feed_id: str, *, as_of: datetime) -> datetime | None:
+        """When this feed last delivered any record, as seen at ``as_of``."""
+        row = self.conn.execute(
+            "SELECT MAX(ingestion_time) AS t FROM records WHERE feed_id = ? "
+            "AND ingestion_time < ?", (feed_id, iso(as_of))).fetchone()
+        return parse_iso(row["t"]) if row and row["t"] else None
+
+    def terms_refs(self, feed_id: str) -> list[str]:
+        """Every terms reference this feed's records were collected under."""
+        return [r["terms_ref"] for r in self.conn.execute(
+            "SELECT DISTINCT terms_ref FROM records WHERE feed_id = ? ORDER BY terms_ref",
+            (feed_id,))]
+
     def stats(self) -> dict[str, Any]:
         c = self.conn
         feeds = [dict(r) for r in c.execute(

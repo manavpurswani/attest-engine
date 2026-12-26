@@ -13,9 +13,9 @@ from attest.store import NewRecord
 RULE = {**DEMO_RULE_TEMPLATE, "rule_id": "air", "trade_type": "airline"}
 
 
-def seed_activity(store, clock, days, value=lambda i: 40, ticker="SYN-A01", start=None):
+def seed_activity(store, clock, days, value=lambda i: 40, ticker="SYN-A01", start=None,
+                  terms="synthetic_activity@t"):
     """Write one activity record per day, ingested the next morning (simulated clock)."""
-    terms = "synthetic_activity@t"
     start = start or clock.now()
     for i in range(days):
         day = start + timedelta(days=i)

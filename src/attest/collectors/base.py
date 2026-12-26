@@ -42,6 +42,10 @@ class CollectorError(AttestError):
     pass
 
 
+#: A feed whose terms were not re-read within this many days is not collected.
+TERMS_MAX_AGE_DAYS = 90
+
+
 class RateLimited(CollectorError):
     """The source said stop (HTTP 429). The run ends; nothing is retried in a loop."""
 
@@ -163,6 +167,13 @@ def run_collector(collector: Collector, store: EvidenceStore, registry: Registry
         feed: Feed = registry.gate(feed_id)
     except TermsBlocked as exc:
         report.errors.append(str(exc))
+        return finish("blocked")
+    today = store.clock.now().date()
+    if feed in registry.stale(today, TERMS_MAX_AGE_DAYS):
+        report.errors.append(
+            f"{feed_id}: terms last checked {feed.checked}, more than {TERMS_MAX_AGE_DAYS} days "
+            "ago. Re-read the terms page, then update `checked` in the registry; nothing was "
+            "fetched.")
         return finish("blocked")
     if collector.needs_key and not collector.key:
         report.errors.append(

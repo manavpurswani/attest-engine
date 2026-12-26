@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from attest import base as base_layer
+from attest import switches
 from attest.core import iso, new_id, parse_iso
 from attest.ledger import Entry, Ledger
 from attest.overlay import label_idea
@@ -91,24 +92,12 @@ def open_positions(ledger: Ledger, book_id: str) -> set[str]:
 
 
 def paused(ledger: Ledger, book_id: str) -> str | None:
-    """The newest kill-switch entry that pauses trading, unless a later one resumes."""
-    state = None
-    for e in ledger.entries(book_id, kinds=("kill_switch",)):
-        if e.body["action"] in ("pause_new_trades", "freeze_overlay"):
-            state = e.body["trigger"]
-        elif e.body["action"] == "resume":
-            state = None
-    return state
+    """Why new paper trades are paused, or None."""
+    return switches.state(ledger, book_id).trades_paused
 
 
 def overlay_frozen(ledger: Ledger, book_id: str) -> bool:
-    state = False
-    for e in ledger.entries(book_id, kinds=("kill_switch",)):
-        if e.body["action"] == "freeze_overlay":
-            state = True
-        elif e.body["action"] == "resume":
-            state = False
-    return state
+    return switches.state(ledger, book_id).overlay_frozen is not None
 
 
 def decide(store: EvidenceStore, registry: Registry, ledger: Ledger, cfg: BookConfig, *,
@@ -127,8 +116,10 @@ def decide(store: EvidenceStore, registry: Registry, ledger: Ledger, cfg: BookCo
     last_day = panel.close.index[-1]
     judgment = close_time(next_weekday(last_day))
     model_version = f"{cfg.model}@1:{'+'.join(scores.columns)}"
-    stop = paused(ledger, cfg.book_id)
-    frozen = overlay_frozen(ledger, cfg.book_id)
+    st = switches.state(ledger, cfg.book_id)
+    stop = st.trades_paused
+    frozen = st.overlay_frozen is not None
+    blocked = st.blocked_feeds()
     held = open_positions(ledger, cfg.book_id)
     written = []
     for it in ideas:
@@ -143,7 +134,7 @@ def decide(store: EvidenceStore, registry: Registry, ledger: Ledger, cfg: BookCo
         })
         written.append(idea)
         label_idea(store, registry, ledger, cfg.book_id, idea, frozen=frozen,
-                   max_silence=max_silence)
+                   max_silence=max_silence, blocked_feeds=blocked)
         if stop:
             action, reason = "skipped", f"new paper trades paused: {stop}"
         elif len(held) >= cfg.max_open_positions:

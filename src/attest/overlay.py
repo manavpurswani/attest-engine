@@ -161,7 +161,8 @@ def measure(store: EvidenceStore, registry: Registry, rule: dict[str, Any], idea
 
 def label_idea(store: EvidenceStore, registry: Registry, ledger: Ledger, book_id: str,
                idea: Entry, *, frozen: bool = False,
-               max_silence: dict[str, timedelta] | None = None) -> list[Entry]:
+               max_silence: dict[str, timedelta] | None = None,
+               blocked_feeds: dict[str, str] | None = None) -> list[Entry]:
     """Write one label per active rule for the idea's trade type (or one not_evaluated)."""
     decision_time = parse_iso(idea.body["decision_time"])
     rules = [e for e in ledger.active_rules(book_id, at=decision_time).values()
@@ -182,8 +183,12 @@ def label_idea(store: EvidenceStore, registry: Registry, ledger: Ledger, book_id
         if rule is None:
             raise ValueError("rule text is private; pass it in from the book's files")
         silence = (max_silence or {}).get(rule["feed"])
-        m = measure(store, registry, rule, idea, decision_time=decision_time,
-                    max_silence=silence)
+        block = (blocked_feeds or {}).get(rule["feed"])
+        if block:
+            m = Measurement("not_evaluated", block)
+        else:
+            m = measure(store, registry, rule, idea, decision_time=decision_time,
+                        max_silence=silence)
         body = base | {"rule_id": r.body["rule_id"], "rule_version": r.body["version"],
                        "rule_sha256": r.body["rule_sha256"], "epoch": r.body["epoch"],
                        "label": m.label, "reason": m.reason, "numbers": m.numbers}
