@@ -1,0 +1,609 @@
+# Feed registry. A feed is collected only if terms.status is "open" or
+# "open_with_conditions", or if it is "restricted" AND a private book has logged an
+# explicit, dated exception for it (see docs/FEEDS.md). Everything else (conflicting,
+# blocked, unverified) is refused before a single request is sent.
+#
+# Every claim below was read on the source's own live page on the date in
+# terms.checked; the pages are listed in terms.sources. Where a page did not say
+# something, the field says "unverified" rather than guessing.
+#
+# role: "base" feeds may create ideas (market and fundamental data); "alternative"
+# feeds may only confirm or contradict an existing idea.
+#
+# constraints are enforced in code:
+#   no_ml_training       the data may not be used to fit a model (base layer uses a fixed composite)
+#   no_assistant_access  the MCP research assistant never serves these rows
+#   no_redistribution    never exported, published or committed
+#   delete_on_license_end  `attest feeds purge <id>` must be run when the license ends
+
+schema_version: 1
+
+feeds:
+  usgs_earthquakes:
+    name: USGS earthquake catalog (FDSN event web service)
+    role: alternative
+    measures: Earthquake events with time, place, depth, magnitude and later revisions.
+    operator: U.S. Geological Survey (primary source)
+    endpoint: https://earthquake.usgs.gov/fdsnws/event/1/query
+    key_env: null
+    terms:
+      status: open
+      summary: >-
+        USGS-authored data are U.S. public domain. USGS asks for credit
+        ("U.S. Geological Survey"). Automated applications are asked to prefer the
+        real-time GeoJSON feeds where they can.
+      storage: allowed
+      derived_products: allowed
+      commercial_use: allowed (public domain)
+      attribution: "Credit: U.S. Geological Survey"
+      checked: 2026-12-26
+      sources:
+        - https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+        - https://earthquake.usgs.gov/fdsnws/event/1/
+    history: recoverable
+    history_note: >-
+      The query API takes any starttime and endtime. The earliest usable date for a
+      given magnitude and region is unverified. Events are revised after first release
+      (magnitude, location); each re-fetch that changes an event becomes a new version.
+    latency: Minutes for most events; revisions continue for days (exact figures unverified).
+    rate_limit: >-
+      No numeric limit published. At most 20,000 events per query; queries without a
+      limit may be capped to 731 days. The collector splits long windows.
+    coverage: Global; completeness depends on magnitude and regional network density.
+    biases: Small events are under-recorded outside dense networks; magnitudes are revised.
+    crowding: Widely watched; any market reaction to large events is fast.
+    linked_trade_types: [insurer, semiconductor_supply_chain]
+    evaluation:
+      verdict: not_evaluated
+      reason: No pre-registered study run yet.
+
+  nasa_firms:
+    name: NASA FIRMS active fire detections (area API)
+    role: alternative
+    measures: Satellite thermal-anomaly detections (fires) with time, place and confidence.
+    operator: NASA LANCE / FIRMS (primary source)
+    endpoint: https://firms.modaps.eosdis.nasa.gov/api/area/csv/{key}/{source}/{area}/{days}/{date}
+    key_env: FIRMS_MAP_KEY
+    terms:
+      status: open
+      summary: >-
+        NASA ESDIS data are licensed CC0 unless marked otherwise; NASA asks to be
+        cited and not to imply endorsement.
+      storage: allowed
+      derived_products: allowed
+      commercial_use: allowed (CC0), without implying NASA endorsement
+      attribution: Cite NASA FIRMS and the instrument (MODIS or VIIRS) used.
+      checked: 2026-12-26
+      sources:
+        - https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance
+        - https://firms.modaps.eosdis.nasa.gov/api/area/
+    history: recoverable
+    history_note: >-
+      The area API accepts a DATE for past windows; standard-processed (SP) sources
+      cover older periods and NRT sources the recent ones. The span of each source is
+      published at /api/data_availability/, which the collector reads before a backfill.
+    latency: NRT within hours; URT under 60 seconds for parts of the US and Canada.
+    rate_limit: 5,000 transactions per MAP_KEY per 10 minutes; DAY_RANGE 1 to 5 days per request.
+    coverage: Global, at satellite overpass times only; cloud cover hides fires.
+    biases: Overpass timing, cloud and smoke cover, false positives from hot industrial sites.
+    crowding: Moderate; used by commodity and insurance analysts.
+    linked_trade_types: [agricultural_exporter, timber, utility, insurer]
+    evaluation:
+      verdict: not_evaluated
+      reason: No pre-registered study run yet.
+
+  adsblol_aircraft:
+    name: adsb.lol ADS-B aircraft positions (API and daily archive)
+    role: alternative
+    measures: Aircraft positions, altitude, speed, callsign and transponder hex.
+    operator: adsb.lol, a community ADS-B network fed by volunteer receivers
+    endpoint: https://api.adsb.lol/v2/point/{lat}/{lon}/{radius_nm}
+    key_env: null
+    terms:
+      status: open_with_conditions
+      summary: >-
+        The API and all data adsb.lol makes public are licensed ODbL 1.0. Keep
+        attribution; a database derived from it and made public must also be ODbL.
+        This engine stores data privately and publishes only aggregate counts.
+      storage: allowed
+      derived_products: allowed; public derived databases must be ODbL (share-alike)
+      commercial_use: allowed under ODbL
+      attribution: "Contains data from adsb.lol, available under the ODbL 1.0."
+      conditions:
+        - Attribute adsb.lol in any public output.
+        - Publish no movements that identify private persons (VISION section 13).
+      checked: 2026-12-26
+      sources:
+        - https://api.adsb.lol/docs
+        - https://www.adsb.lol/docs/open-data/historical/
+    history: recoverable
+    history_note: >-
+      A whole-sky archive is published once a day as GitHub releases of
+      adsblol/globe_history (readsb trace format). The live API itself is forward-only.
+    latency: Seconds for the live API; about one day for the archive.
+    rate_limit: >-
+      Keyless 500 requests a day per IP on metered /v2 paths; over quota returns 429
+      with Retry-After. The collector stops on 429.
+    coverage: Wherever volunteers run receivers; thin over oceans and parts of Africa and Asia.
+    biases: Receiver gaps look like traffic drops; aircraft on LADD or PIA may be hidden or anonymised.
+    crowding: Low to moderate.
+    linked_trade_types: [airline, business_jet_mna]
+    evaluation:
+      verdict: not_evaluated
+      reason: Forward collection only so far.
+
+  opensky_aircraft:
+    name: OpenSky Network REST API
+    role: alternative
+    measures: Aircraft state vectors.
+    operator: OpenSky Network (Swiss non-profit association)
+    endpoint: https://opensky-network.org/api/states/all
+    key_env: OPENSKY_CLIENT_ID
+    terms:
+      status: blocked
+      summary: >-
+        License only for non-profit research and education. Operational use of the
+        REST API in any automated system, even an internal one, requires a prior
+        written agreement with OpenSky. No redistribution; publications must anonymise
+        aircraft identifiers and cite OpenSky.
+      storage: allowed for the licensed research only
+      derived_products: publications allowed with anonymisation and citation
+      commercial_use: not allowed without a written license
+      attribution: Cite Schaefer et al. (IPSN 2014) and link opensky-network.org.
+      blocked_reason: >-
+        A scheduled collector is an automated system, which needs OpenSky's written
+        agreement. None has been requested. Use adsblol_aircraft instead.
+      checked: 2026-12-26
+      sources:
+        - https://opensky-network.org/about/terms-of-use
+    history: unverified
+    history_note: Historical data access is by application to OpenSky; not pursued.
+    latency: unverified
+    rate_limit: unverified
+    coverage: unverified
+    biases: unverified
+    crowding: unverified
+    linked_trade_types: [airline]
+    evaluation:
+      verdict: not_evaluated
+      reason: Not collected (terms).
+
+  dma_ais:
+    name: Danish historical AIS data
+    role: alternative
+    measures: Vessel positions, speed, identity, ship type, draught and destination in Danish waters.
+    operator: >-
+      Danish shore-based AIS system, now run by the Danish Emergency Management Agency
+      (Beredskabsstyrelsen); published through the Danish Maritime Authority's pages.
+    endpoint: http://aisdata.ais.dk/
+    key_env: null
+    terms:
+      status: open_with_conditions
+      summary: >-
+        Historical AIS data are free to download, offered under the Danish act on
+        re-use of public sector information (PSI act). Conditions: handle the data
+        lawfully, and do not combine it with other data so that persons become
+        identifiable without a permit from the Danish Data Protection Agency.
+      storage: allowed
+      derived_products: allowed (aggregates); person-identifying combinations need a permit
+      commercial_use: >-
+        Access is granted under the PSI act; the pages read have no explicit
+        commercial-use clause (unverified).
+      attribution: Credit the Danish Maritime Authority and the Danish Emergency Management Agency.
+      conditions:
+        - Never combine with other data to identify persons.
+        - Only vessel-level aggregates (counts of tankers in a zone), never people.
+      checked: 2026-12-26
+      sources:
+        - https://www.dma.dk/safety-at-sea/navigational-information/ais-data
+        - https://www.dma.dk/safety-at-sea/navigational-information/ais-data/ais-data-management-policy
+        - https://www.soefartsstyrelsen.dk/sikkerhed-til-soes/sejladsinformation/ais-data
+        - http://aisdata.ais.dk/!_README_information_CSV_files.txt
+    history: recoverable
+    history_note: >-
+      The Danish page says data run from March 2006, packed as zip files of CSV.
+      The policy says data older than 24 months are made open "for a limited period
+      of time", so old files may disappear: archive what you study.
+    latency: Files appear after a delay (exact publication lag unverified).
+    rate_limit: None published. Files are large (hundreds of MB to several GB); download sparingly.
+    coverage: Danish waters, including the Danish straits.
+    biases: Shore receiver range; class B vessels transmit less often; crew-entered fields contain errors.
+    crowding: Moderate; Baltic tanker flows are watched by commodity analysts.
+    linked_trade_types: [energy_producer, tanker_shipping]
+    evaluation:
+      verdict: not_evaluated
+      reason: No pre-registered study run yet.
+
+  marinecadastre_ais:
+    name: MarineCadastre / NOAA vessel traffic (U.S. AIS)
+    role: alternative
+    measures: Vessel positions in U.S. waters, filtered to one-minute intervals.
+    operator: NOAA Office for Coastal Management and BOEM, from U.S. Coast Guard NAIS
+    endpoint: https://coast.noaa.gov/htdata/CMSP/AISDataHandler/
+    key_env: null
+    terms:
+      status: conflicting
+      summary: >-
+        The FAQ says all content is CC0 and that derived products may be released.
+        The same FAQ quotes the Coast Guard condition that the data "may not be used
+        for purposes other than those intended for the disclosure", and the catalogue
+        lists the use constraint "For coastal and ocean planning". Financial research
+        is not coastal planning, so the terms conflict.
+      storage: unclear
+      derived_products: allowed per the FAQ
+      commercial_use: CC0 per the FAQ, contradicted by the stated use constraint
+      attribution: "NOAA Office for Coastal Management. ([Year]). [Title of Dataset]. Marine Cadastre."
+      blocked_reason: Terms conflict; needs the owner's (or a lawyer's) reading before any collection.
+      checked: 2026-12-26
+      sources:
+        - https://coast.noaa.gov/data/marinecadastre/ais/faq.pdf
+        - https://www.fisheries.noaa.gov/inport/item/80362
+        - https://coast.noaa.gov/accessais/
+    history: recoverable
+    history_note: 2009 onward per the FAQ; new data quarterly with a 90 to 120 day lag.
+    latency: 90 to 120 days
+    rate_limit: None published.
+    coverage: U.S. EEZ, inland waterways, Great Lakes, Guam; Alaska only to March 2021.
+    biases: Land receivers only; nothing beyond 40 to 50 miles offshore.
+    crowding: unverified
+    linked_trade_types: [energy_producer, tanker_shipping]
+    evaluation:
+      verdict: not_evaluated
+      reason: Not collected (terms conflict).
+
+  aisstream:
+    name: AISStream WebSocket API
+    role: alternative
+    measures: Live AIS messages.
+    operator: aisstream.io
+    endpoint: wss://stream.aisstream.io/v0/stream
+    key_env: null
+    terms:
+      status: blocked
+      summary: >-
+        The service no longer accepts new accounts or issues keys, and stops
+        providing data on 31 December 2026; existing keys stop working then.
+      blocked_reason: Service closes on 2026-12-31.
+      checked: 2026-12-26
+      sources:
+        - https://aisstream.io/
+    history: forward_only
+    latency: n/a
+    rate_limit: n/a
+    coverage: n/a
+    biases: n/a
+    crowding: n/a
+    linked_trade_types: []
+    evaluation:
+      verdict: not_useful
+      reason: Service closing.
+
+  gdelt_events:
+    name: GDELT event and news database
+    role: alternative
+    measures: Machine-coded news events with place and theme.
+    operator: The GDELT Project
+    endpoint: http://data.gdeltproject.org/
+    key_env: null
+    terms:
+      status: open
+      summary: >-
+        All GDELT datasets are available for unlimited and unrestricted use for any
+        academic, commercial or governmental use without fee. Citation expected.
+      storage: allowed
+      derived_products: allowed
+      commercial_use: allowed
+      attribution: Cite the GDELT Project.
+      checked: 2026-12-26
+      sources:
+        - https://www.gdeltproject.org/about.html
+    history: recoverable
+    history_note: The project says its record reaches back to 1979; formats changed over time.
+    latency: unverified
+    rate_limit: unverified
+    coverage: Global news in many languages; coding errors and duplicate events are common.
+    biases: Measures media attention, not events themselves.
+    crowding: High.
+    linked_trade_types: [event_risk]
+    evaluation:
+      verdict: not_evaluated
+      reason: No collector yet.
+
+  sec_companyfacts:
+    name: SEC EDGAR XBRL company facts
+    role: base
+    measures: Reported financial figures per company, each with the date it was filed.
+    operator: U.S. Securities and Exchange Commission (primary source)
+    endpoint: https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json
+    key_env: SEC_USER_AGENT
+    terms:
+      status: open
+      summary: >-
+        Information on sec.gov is public and may be copied or redistributed without
+        permission; cite the SEC. Do not use the SEC seal or EDGAR trademarks.
+        Fair access: at most 10 requests a second, with a declared User-Agent.
+      storage: allowed
+      derived_products: allowed
+      commercial_use: allowed, without implying SEC affiliation
+      attribution: "Source: U.S. Securities and Exchange Commission, EDGAR."
+      checked: 2026-12-26
+      sources:
+        - https://www.sec.gov/privacy
+        - https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+    history: recoverable
+    history_note: Every fact carries its filed date; how far back each company's XBRL goes is unverified.
+    latency: Same day as the filing (exact lag unverified).
+    rate_limit: 10 requests per second; the collector waits 0.15 s between requests.
+    coverage: SEC registrants that file XBRL.
+    biases: Restatements appear as later facts; small filers tag inconsistently.
+    crowding: High.
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_evaluated
+      reason: Base-layer input, judged by the base layer's own track record.
+
+  sec_submissions:
+    name: SEC EDGAR company submissions (SIC code, filings index)
+    role: base
+    measures: Company identity, SIC industry code and filing history.
+    operator: U.S. Securities and Exchange Commission (primary source)
+    endpoint: https://data.sec.gov/submissions/CIK{cik}.json
+    key_env: SEC_USER_AGENT
+    terms:
+      status: open
+      summary: Same terms as sec_companyfacts.
+      storage: allowed
+      derived_products: allowed
+      commercial_use: allowed, without implying SEC affiliation
+      attribution: "Source: U.S. Securities and Exchange Commission, EDGAR."
+      checked: 2026-12-26
+      sources:
+        - https://www.sec.gov/privacy
+        - https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+    history: forward_only
+    history_note: Shows the current SIC code, not its history.
+    latency: Same day.
+    rate_limit: 10 requests per second.
+    coverage: SEC registrants.
+    biases: SIC codes are coarse and rarely updated.
+    crowding: n/a
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_evaluated
+      reason: Used only to classify trade types.
+
+  fred_series:
+    name: FRED and ALFRED economic series (St. Louis Fed API)
+    role: base
+    measures: Macro series; ALFRED adds vintages, so values can be read as first published.
+    operator: Federal Reserve Bank of St. Louis (aggregator; many series are owned by others)
+    endpoint: https://api.stlouisfed.org/fred/series/observations
+    key_env: FRED_API_KEY
+    terms:
+      status: open_with_conditions
+      summary: >-
+        The API is used under the FRED API Terms of Use. Series may be owned by third
+        parties and copyrighted (their notes contain the word "Copyright"); using
+        those beyond personal use needs the owner's permission.
+      storage: allowed for personal use
+      derived_products: depends on each series' owner
+      commercial_use: per series owner
+      attribution: Cite FRED and the series' original source.
+      conditions:
+        - The collector reads each series' notes and refuses any series marked Copyright.
+      checked: 2026-12-26
+      sources:
+        - https://fred.stlouisfed.org/docs/api/terms_of_use.html
+    history: recoverable
+    history_note: ALFRED vintages give point-in-time values for series that have them.
+    latency: Per series.
+    rate_limit: Not stated on the terms page; the collector keeps to one request a second.
+    coverage: U.S. and international macro series.
+    biases: Revisions; use vintages for anything point-in-time.
+    crowding: High.
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_evaluated
+      reason: Not used by a rule yet.
+
+  massive_prices:
+    name: Massive (formerly Polygon.io) Stocks Basic daily bars
+    role: base
+    measures: Daily open, high, low, close and volume for every US-listed ticker, delisted ones included.
+    operator: Massive.com, Inc. (vendor; consolidates exchange data)
+    endpoint: https://api.massive.com/v2/aggs/grouped/locale/us/market/stocks/{date}
+    key_env: MASSIVE_API_KEY
+    terms:
+      status: restricted
+      summary: >-
+        Licensed to "access, download, store and use" the data solely for personal,
+        non-commercial use, which "includes your own research, analysis and investment
+        activities". No sharing, publishing or business use. No training, fine-tuning
+        or distilling a machine-learning model on it. No letting an AI tool or other
+        third-party service use it for its own purposes. Delete within 30 days of the
+        license ending.
+      storage: allowed for personal use
+      derived_products: >-
+        Your own analyses may be kept if they contain no data and cannot be used to
+        recreate it or substitute for it.
+      commercial_use: prohibited on individual plans
+      attribution: n/a (nothing is published)
+      exception: >-
+        Approved by the owner on 2026-12-26 as the single personal-use price source,
+        for private books only, stored in gitignored data/, never redistributed or
+        committed. A private book must log the exception before collection.
+      checked: 2026-12-26
+      sources:
+        - https://massive.com/legal/market-data-terms-of-service
+        - https://massive.com/legal/individuals-terms-of-service
+        - https://massive.com/knowledge-base/article/how-much-historical-stock-data-does-massive-have
+        - https://massive.com/knowledge-base/article/on-the-free-basic-plan-when-can-i-pull-the-previous-trading-days-data
+    constraints: [no_ml_training, no_assistant_access, no_redistribution, delete_on_license_end]
+    history: recoverable
+    history_note: >-
+      Stocks Basic reaches 2 years of bars back from each request (a moving window);
+      the archive itself starts 2003-09-10. Anything older needs a paid plan.
+    latency: End of day; a trading day's bars are served from 8:15 PM ET.
+    rate_limit: 5 requests a minute on Stocks Basic; the collector waits 13 s between requests.
+    coverage: US stocks and ETFs, including delisted tickers.
+    biases: Two-year window limits backtests to one regime at most.
+    crowding: n/a
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_evaluated
+      reason: Awaiting key.
+
+  stooq_prices:
+    name: Stooq free historical market data
+    role: base
+    measures: Daily open, high, low, close and volume.
+    operator: Stooq (Polish financial portal)
+    endpoint: https://stooq.com/db/h/
+    key_env: null
+    terms:
+      status: blocked
+      summary: >-
+        Terms section 5.3 bars redistribution without consent; data are for personal
+        use. The download page says that from January 1, 2027 the data "will no
+        longer be made available at all".
+      blocked_reason: Not openly licensed, and the service ends on 2027-01-01.
+      checked: 2026-12-26
+      sources:
+        - https://stooq.com/terms.html
+        - https://stooq.com/db/h/
+    history: n/a
+    latency: n/a
+    rate_limit: n/a
+    coverage: n/a
+    biases: n/a
+    crowding: n/a
+    linked_trade_types: []
+    evaluation:
+      verdict: not_useful
+      reason: Service ending.
+
+  user_prices_csv:
+    name: Daily prices supplied by the owner as CSV files
+    role: base
+    measures: Daily close (and optionally volume) per ticker.
+    operator: Whoever supplied the file; the book's private registry must name it.
+    endpoint: file
+    key_env: null
+    terms:
+      status: unverified
+      summary: >-
+        The engine cannot know the terms of a file someone brings. A private book must
+        register the real source and its terms (as a private feed entry) before a
+        file is loaded.
+      checked: 2026-12-26
+      sources: []
+    history: unverified
+    latency: n/a
+    rate_limit: n/a
+    coverage: n/a
+    biases: Survivorship bias if the file only holds today's listed companies.
+    crowding: n/a
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_evaluated
+      reason: Depends on the file.
+
+  parallax_camera_counts:
+    name: Camera counts exported by the perception lab (parallax-lab)
+    role: alternative
+    measures: Counts, occupancy or flow per zone and time bucket, with error estimates.
+    operator: parallax-lab (separate project), from camera streams whose terms it records
+    endpoint: file
+    key_env: null
+    terms:
+      status: open_with_conditions
+      summary: >-
+        Terms depend on each camera stream. Every export must carry its own source
+        terms and date checked and pass the intake checks (VISION section 15); an
+        export whose stream terms do not allow derived counts is refused.
+      conditions:
+        - Per-export terms check at intake.
+      checked: 2026-12-26
+      sources: []
+    history: forward_only
+    latency: n/a
+    rate_limit: n/a
+    coverage: One zone per camera.
+    biases: Lighting, weather and occlusion; measured count error must be attached.
+    crowding: Low.
+    linked_trade_types: [local_retail]
+    evaluation:
+      verdict: not_evaluated
+      reason: No exports yet.
+
+  synthetic_prices:
+    name: Synthetic daily prices (demo only)
+    role: base
+    synthetic: true
+    measures: Invented prices for invented tickers, generated by attest.demo.
+    operator: This repository
+    endpoint: generated
+    key_env: null
+    terms:
+      status: open
+      summary: Generated by this repository's code (Apache-2.0). Contains no real market data.
+      checked: 2026-12-26
+      sources: []
+    history: recoverable
+    latency: n/a
+    rate_limit: n/a
+    coverage: Invented universe.
+    biases: Synthetic. Proves the plumbing and the statistics, never an edge.
+    crowding: n/a
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_useful
+      reason: Synthetic by design.
+
+  synthetic_fundamentals:
+    name: Synthetic fundamentals (demo only)
+    role: base
+    synthetic: true
+    measures: Invented earnings yields, published with a filing lag.
+    operator: This repository
+    endpoint: generated
+    key_env: null
+    terms:
+      status: open
+      summary: Generated by this repository's code (Apache-2.0). Contains no real data.
+      checked: 2026-12-26
+      sources: []
+    history: recoverable
+    latency: n/a
+    rate_limit: n/a
+    coverage: Invented universe.
+    biases: Synthetic.
+    crowding: n/a
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_useful
+      reason: Synthetic by design.
+
+  synthetic_activity:
+    name: Synthetic activity counts (demo only)
+    role: alternative
+    synthetic: true
+    measures: Invented daily activity counts per company, standing in for flights or tanker arrivals.
+    operator: This repository
+    endpoint: generated
+    key_env: null
+    terms:
+      status: open
+      summary: Generated by this repository's code (Apache-2.0). Contains no real data.
+      checked: 2026-12-26
+      sources: []
+    history: recoverable
+    latency: n/a
+    rate_limit: n/a
+    coverage: Invented universe.
+    biases: Synthetic; its link to returns is a parameter you choose.
+    crowding: n/a
+    linked_trade_types: [airline, energy_producer, tanker_shipping, agricultural_exporter]
+    evaluation:
+      verdict: not_useful
+      reason: Synthetic by design.
