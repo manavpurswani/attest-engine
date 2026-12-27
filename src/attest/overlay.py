@@ -40,6 +40,9 @@ SIC_TRADE_TYPES = {
 }
 
 
+MARKER_FLAGS = ("empty_snapshot", "empty_window")
+
+
 def trade_type_from_sic(sic: str | None) -> str:
     return SIC_TRADE_TYPES.get(str(sic or ""), "unclassified")
 
@@ -121,7 +124,10 @@ def measure(store: EvidenceStore, registry: Registry, rule: dict[str, Any], idea
                            f"{min_windows}", {"gaps": [g["gap_id"] for g in gaps]})
     windows = [windows[0]] + [w_ for w_ in windows[1:] if w_ not in dropped]
 
-    exclude = tuple(rule.get("exclude_flags", ("suspect_mmsi", "stale_position")))
+    # Markers that say "the feed was read and saw nothing" prove the feed was alive
+    # (above) but are never counted as activity.
+    exclude = tuple(rule.get("exclude_flags", ("suspect_mmsi", "stale_position"))) + \
+        MARKER_FLAGS
     records: list[Record] = []
     for ident in ids:
         kwargs = {"region": ident} if fieldname == "region" else {"entity_id": ident}

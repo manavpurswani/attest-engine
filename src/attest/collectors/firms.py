@@ -95,4 +95,16 @@ class NasaFirms(Collector):
                 entity_type="fire_detection", lat=lat, lon=lon, quality_flags=flags,
                 available_time_assumed=self.assumed_available(t, backfill),
             ))
+        if not out and text.lower().startswith("latitude"):
+            # A valid answer with no detections. Keep it as evidence that the feed was
+            # read and saw nothing, so a quiet day is never mistaken for a silent feed.
+            day = str(fetched.params.get("date") or "")
+            area = str(fetched.params.get("area") or "")
+            start = fetched.window_start or (datetime.fromisoformat(day).replace(tzinfo=UTC)
+                                             if day else datetime.now(UTC))
+            out.append(NewRecord(
+                record_key=f"{src}:{area}:{day}:empty", event_time=start,
+                payload={"detections": 0, "area": area, "days": fetched.params.get("days")},
+                entity_type="area_window", region=area, quality_flags=["empty_window"],
+                available_time_assumed=self.assumed_available(start, backfill)))
         return out

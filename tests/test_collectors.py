@@ -131,6 +131,21 @@ def test_firms_key_never_reaches_store_or_errors(store, registry):
     assert any("low_confidence" in r.quality_flags for r in recs)
 
 
+def test_firms_quiet_day_is_kept_as_an_empty_window_marker(store, registry):
+    header = FIRMS_CSV.splitlines()[0] + "\n"
+
+    def handler(req):
+        if "data_availability" in str(req.url):
+            return httpx.Response(200, text="data_id,min_date,max_date\n")
+        return httpx.Response(200, text=header)
+    c = NasaFirms(client(handler), key=SECRET, sleep=nosleep)
+    rep = run_collector(c, store, registry, start=datetime(2025, 1, 1, tzinfo=UTC),
+                        end=datetime(2025, 1, 2, tzinfo=UTC))
+    (r,) = store.query(as_of=store.clock.now() + timedelta(seconds=1), feed_id="nasa_firms")
+    assert rep.records_written == 1 and r.quality_flags == ("empty_window",)
+    assert r.payload["detections"] == 0
+
+
 def test_http_error_records_a_gap_and_partial_status(store, registry):
     c = NasaFirms(client(lambda r: httpx.Response(503, text="down")), key=SECRET, sleep=nosleep)
     rep = run_collector(c, store, registry, start=datetime(2025, 1, 1, tzinfo=UTC),
