@@ -1,5 +1,7 @@
 # attest-engine
 
+[![ci](https://github.com/manavpurswani/attest-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/manavpurswani/attest-engine/actions/workflows/ci.yml)
+
 A research engine that asks one narrow question: **does alternative data (aircraft,
 vessels, fires, earthquakes, camera counts) tell you anything about a trade idea that
 plain, well-known methods did not already tell you?**
@@ -117,4 +119,6 @@ data. That needs months of forward collection and paper trading, and the honest
 expectation for a small system on free data is a documented method, not an edge.
 
 See [`docs/VISION.md`](docs/VISION.md) for the full specification and
-[`docs/METHOD.md`](docs/METHOD.md) for the statistics.
+[`docs/METHOD.md`](docs/METHOD.md) for the statistics,
+[`docs/COLLECTING.md`](docs/COLLECTING.md) for running collectors and loading your own
+prices, and [`CONTRIBUTING.md`](CONTRIBUTING.md) to work on it.

@@ -485,6 +485,23 @@ def demo(out_dir: Annotated[Path, typer.Option("--dir")] = Path("data/demo"),
     report_cmd("demo", "weekly", False, out_dir)
 
 
+@app.command()
+def serve(port: int = 4471, data: DataOpt = None) -> None:
+    """Serve the read-only terminal contract (v1) on 127.0.0.1. Ctrl-C stops it."""
+    from attest.api import make_server
+
+    root = ws_for(data).root
+    srv = make_server(root, port)
+    out.print(f"Contract v1, read-only, on http://127.0.0.1:{srv.server_address[1]} "
+              f"(data: {root})")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+
+
 # --------------------------------------------------------------------- mcp
 @app.command()
 def mcp(data: DataOpt = None) -> None:
