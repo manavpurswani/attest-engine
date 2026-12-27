@@ -81,7 +81,7 @@ Question: does the overlay add value beyond the base layer, after costs, out of 
 | Regime dependence | split results by period and volatility regime |
 | Unrealistic fills | next available price plus slippage model |
 
-Argentine frictions (currency controls, taxes, brokerage access) are not modelled until researched; reports say so. Every backtest report opens with its trustworthiness verdict (what was tested, alternatives tried, sample size, remaining biases) before any performance number.
+Frictions in the owner's country (currency controls, taxes, brokerage access) are not modelled until researched; reports say so. Every backtest report opens with its trustworthiness verdict (what was tested, alternatives tried, sample size, remaining biases) before any performance number.
 
 ## 10. Paper-trading ledger
 Append-only, hash-chained, multiple **books**. Each entry: idea ID and base score; evidence snapshot ID (frozen copy of records the checks used); rule IDs and versions; label (written before outcome); decision (entered, skipped or deferred, with reason; skipped ideas are logged too); entry details (simulated fill, size, costs, model); exit details; outcome (return, benchmark return, holding period); later review notes as new linked entries. The ledger rejects a label timestamped after the price it would be judged on. Exports to a plain file so anyone with the file and code can recompute every statistic.
@@ -106,7 +106,7 @@ Daily: collector health, data drift (e.g. receiver outage that looks like a traf
 "It did not work" must be a normal, documented, final answer.
 
 ## 13. Governance and legal posture
-Research, not advice; no publishing of ideas as recommendations; no managing others' money without legal advice first. Material non-public information is the main legal risk of alternative data (the SEC has brought an enforcement action over it: a $10 million settlement with App Annie); keep to public broadcasts and openly licensed feeds, which is a lower-risk position and not a guarantee. Terms register per feed with date last checked. Aircraft and vessel records can identify owners: link to companies only where the link is public; never publish identifiable movements of private persons. Whether an Argentine resident can use a foreign brokerage, move money abroad and handle taxes is not researched and nothing should assume it.
+Research, not advice; no publishing of ideas as recommendations; no managing others' money without legal advice first. Material non-public information is the main legal risk of alternative data (the SEC has brought an enforcement action over it: a $10 million settlement with App Annie); keep to public broadcasts and openly licensed feeds, which is a lower-risk position and not a guarantee. Terms register per feed with date last checked. Aircraft and vessel records can identify owners: link to companies only where the link is public; never publish identifiable movements of private persons. Whether someone in the owner's country can use a foreign brokerage, move money abroad and handle taxes is not researched and nothing should assume it.
 
 ## 14. Storage, scale and cost
 Single machine. Jansen free datasets about 4 GB (about 75 MB without the largest dataset), about 16 GB disk suggested overall. Raw feed archives (continuous positions) are the biggest and grow daily: compress, partition by day, retention rule that reduces raw data to features plus a hash of what was removed. Ledger, registry and evidence snapshots referenced by ledger entries are kept permanently. Personal scale: dozens of ideas, a handful of feeds. Free tier by default; paid additions (better market data, historical archives of aircraft/vessels, commercial imagery) only if evidence justifies them.
@@ -122,7 +122,7 @@ No signals from alt data alone; no intraday or high-frequency trading; no order 
 - Which collected feeds have recoverable history?
 - Actual terms of each free feed, including commercial use.
 - How many paper trades and how much time judge the overlay? Fix the numbers before the first trade.
-- Argentine brokerage, cross-border money and tax rules.
+- Brokerage, cross-border money and tax rules in the owner's country.
 - Purpose: resume and learning, or attempt to earn? Honest expectation for a small personal system on free data is learning and a documented method, not a strategy that earns.
 
 ## 18. Definition of done
