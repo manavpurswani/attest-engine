@@ -254,6 +254,7 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
             ["Labels written before their outcome", f"{n_ok} of {n_lab}"],
             ["Ledger hash chain", "intact" if not chain else f"BROKEN: {chain[0]}"],
             ["Pre-registered overlay judgment", _verdict_text(st)],
+            ["Untouched holdout", _holdout_text(ledger, book_id, st, rows, plan)],
             ["Go-live criteria", f"written {golive[0].recorded_at:%Y-%m-%d}" if golive
              else "not written yet"],
             ["Evaluation plan", f"at least {plan.min_per_group} per group, smallest effect "
@@ -352,6 +353,21 @@ def _verdict_text(st: switches.SwitchState) -> str:
     word = "not useful" if v["action"] == "overlay_not_useful" else "useful"
     n = (v.get("numbers") or {}).get("traded")
     return f"{word}, judged {v['recorded_at'][:10]}" + (f" after {n} paper trades" if n else "")
+
+
+def _holdout_text(ledger: Ledger, book_id: str, st: switches.SwitchState,
+                  rows: list[dict[str, Any]], plan: EvalPlan) -> str:
+    if plan.holdout_trades <= 0:
+        return "none planned"
+    opened = ledger.entries(book_id, kinds=("holdout_opened",))
+    if opened:
+        return f"opened once on {opened[0].recorded_at:%Y-%m-%d}: {opened[0].body['detail']}"
+    if st.overlay_verdict is None:
+        return (f"the {plan.holdout_trades} paper trades after the judgment; they open "
+                "once, by themselves, when the last one closes")
+    n = sum(1 for r in rows if r.get("sealed"))
+    return (f"sealed: {n} outcomes recorded after the judgment are hidden from this report "
+            f"until all {plan.holdout_trades} holdout trades have closed")
 
 
 def _switch_table(st: switches.SwitchState) -> Table:

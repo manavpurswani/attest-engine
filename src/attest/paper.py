@@ -215,10 +215,19 @@ def settle(store: EvidenceStore, ledger: Ledger, cfg: BookConfig, *, now: dateti
     return n
 
 
-def book_record(ledger: Ledger, book_id: str) -> list[dict[str, Any]]:
-    """One row per idea: base score, labels by rule, decision and outcome."""
+def book_record(ledger: Ledger, book_id: str, *, sealed: bool = True) -> list[dict[str, Any]]:
+    """One row per idea: base score, labels by rule, decision and outcome.
+
+    With ``sealed`` (the default, used by reports and every read interface), outcomes
+    recorded after the overlay judgment stay hidden until the holdout opens; such rows
+    carry ``sealed: True`` and no outcome. The monitor reads them unsealed, because
+    drawdown and data-quality protection must see every outcome.
+    """
+    from attest.holdout import verdict_time
+
     rows: dict[str, dict[str, Any]] = {}
-    for e in ledger.entries(book_id):
+    entries = ledger.entries(book_id)
+    for e in entries:
         b = e.body
         if e.kind == "idea":
             rows[b["idea_id"]] = {"idea_id": b["idea_id"], "ticker": b["ticker"],
@@ -235,4 +244,12 @@ def book_record(ledger: Ledger, book_id: str) -> list[dict[str, Any]]:
             rows[b["idea_id"]]["action"] = b["action"]
         elif e.kind == "outcome" and b["idea_id"] in rows:
             rows[b["idea_id"]]["outcome"] = b
+            rows[b["idea_id"]]["outcome_recorded_at"] = iso(e.recorded_at)
+    judged = verdict_time(entries)
+    if sealed and judged and not any(e.kind == "holdout_opened" for e in entries):
+        cut = parse_iso(judged)
+        for r in rows.values():
+            if r["outcome"] is not None and parse_iso(r["outcome_recorded_at"]) > cut:
+                r["outcome"] = None
+                r["sealed"] = True
     return list(rows.values())

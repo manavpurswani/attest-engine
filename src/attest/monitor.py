@@ -35,6 +35,7 @@ from attest.evaluate import (
     max_drawdown,
     rule_items,
 )
+from attest.holdout import evaluate_holdout, holdout_rows
 from attest.ledger import Entry, Ledger
 from attest.paper import book_record
 from attest.registry import COLLECTABLE, Registry
@@ -267,6 +268,35 @@ def check_overlay_useful(ledger: Ledger, book_id: str, rows: list[dict[str, Any]
                     numbers=nums)]
 
 
+def check_holdout(ledger: Ledger, book_id: str, rows: list[dict[str, Any]],
+                  st: switches.SwitchState, plan: EvalPlan) -> list[Finding]:
+    """Open the untouched holdout once, by itself, when its last paper trade closes."""
+    if st.overlay_verdict is None or plan.holdout_trades <= 0:
+        return []
+    opened = ledger.entries(book_id, kinds=("holdout_opened",))
+    if opened:
+        return [Finding("holdout_opened", "none", opened[0].body.get("detail", ""),
+                        numbers=opened[0].body.get("numbers"), active=True)]
+    judged_at = st.overlay_verdict["recorded_at"]
+    hold, closed = holdout_rows(rows, judged_at, plan.holdout_trades)
+    if closed < plan.holdout_trades:
+        return [Finding("holdout_sealed", "none",
+                        f"{closed} of {plan.holdout_trades} holdout paper trades have closed. "
+                        "Their outcomes stay sealed until the last one closes.",
+                        numbers={"closed": closed, "needed": plan.holdout_trades},
+                        active=True)]
+    judged = (st.overlay_verdict.get("numbers") or {}).get("diff")
+    nums = evaluate_holdout(hold, rules_tried=ledger.rules_tried(book_id), plan=plan,
+                            judged_diff=judged)
+    nums["holdout_trades"] = plan.holdout_trades
+    nums["judged_at"] = judged_at
+    sign = {True: "the same sign as", False: "the opposite sign to", None: "no comparison with"}
+    detail = (f"Holdout of {plan.holdout_trades} paper trades after the judgment, opened once: "
+              f"{nums['conclusion']}, confirmed minus neutral {pct_s(nums['diff'])}, "
+              f"{sign[nums['same_sign']]} the judged sample.")
+    return [Finding("holdout_opened", "open_holdout", detail, numbers=nums)]
+
+
 def pct_s(x: float | None) -> str:
     return "n/a" if x is None else f"{x:+.2%}"
 
@@ -278,15 +308,19 @@ def check(store: EvidenceStore, registry: Registry, ledger: Ledger, book_id: str
     plan = plan or EvalPlan()
     st = switches.state(ledger, book_id)
     feeds = monitored_feeds(ledger, book_id, now)
-    rows = book_record(ledger, book_id)
+    # Protection reads every outcome; rule retirement reads the sealed view, so the
+    # rules stay fixed while the holdout runs and its numbers never leak through.
+    rows = book_record(ledger, book_id, sealed=False)
+    visible = book_record(ledger, book_id)
     today = now.date()
     return [
         *check_silence(store, feeds, st, policy, now),
         *check_terms(store, registry, feeds, st, policy, today),
         *check_drawdown(rows, st, policy, 1 / max(1, max_open_positions)),
         *check_quality(store, feeds, st, policy, now),
-        *check_rules(ledger, book_id, rows, policy, now, plan),
+        *check_rules(ledger, book_id, visible, policy, now, plan),
         *check_overlay_useful(ledger, book_id, rows, st, policy, plan),
+        *check_holdout(ledger, book_id, rows, st, plan),
     ]
 
 
@@ -295,6 +329,11 @@ def apply(ledger: Ledger, book_id: str, findings: list[Finding]) -> list[Entry]:
     written = []
     for f in findings:
         if f.active:
+            continue
+        if f.action == "open_holdout":
+            written.append(ledger.append(book_id, "holdout_opened", {
+                "detail": f.detail, "trades": (f.numbers or {}).get("holdout_trades"),
+                "numbers": f.numbers}))
             continue
         if f.action == "retire_rule":
             assert f.rule is not None

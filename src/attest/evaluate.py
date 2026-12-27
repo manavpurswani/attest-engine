@@ -55,12 +55,14 @@ class EvalPlan:
     n_boot: int = 2000
     n_perm: int = 2000
     seed: int = 7
+    #: paper trades after the judgment that form the untouched holdout
+    holdout_trades: int = 100
 
     @classmethod
     def from_mandate(cls, mandate: dict[str, Any] | None) -> EvalPlan:
         p = (mandate or {}).get("evaluation_plan") or {}
         return cls(**{k: p[k] for k in ("min_per_group", "min_effect", "alpha", "n_boot",
-                                         "n_perm", "seed") if k in p})
+                                         "n_perm", "seed", "holdout_trades") if k in p})
 
 
 @dataclass

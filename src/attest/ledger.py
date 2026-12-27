@@ -65,7 +65,7 @@ GOLIVE_METRICS = {
 KINDS = (
     "book_created", "mandate_changed", "golive_criteria", "rule_registered", "rule_retired",
     "idea", "label", "decision", "paper_entry", "paper_exit", "outcome", "review_note",
-    "correction", "kill_switch", "report_published", "feed_exception",
+    "correction", "kill_switch", "report_published", "feed_exception", "holdout_opened",
 )
 
 _DATE_RE = re.compile(r"(19|20)\d{2}-\d{2}-\d{2}")
@@ -525,6 +525,17 @@ class Ledger:
                 raise InvariantViolation(
                     f"{b['action']} needs a written review: point `review` at a review_note "
                     "entry in this book")
+
+    def _check_holdout_opened(self, book_id: str, b: dict[str, Any], now: datetime) -> None:
+        from attest.holdout import verdict_time
+
+        if verdict_time(self._book_entries(book_id, "kill_switch")) is None:
+            raise InvariantViolation("the holdout opens only after the overlay judgment")
+        if self._book_entries(book_id, "holdout_opened"):
+            raise InvariantViolation("the holdout is opened once; it is already open")
+        for k in ("trades", "numbers"):
+            if k not in b:
+                raise InvariantViolation(f"a holdout_opened entry needs {k}")
 
     def _check_report_published(self, book_id: str, b: dict[str, Any], now: datetime) -> None:
         if not b.get("report_sha256") or not b.get("kind"):

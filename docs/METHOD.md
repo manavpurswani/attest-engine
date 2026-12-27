@@ -86,6 +86,17 @@ engine writes its verdict to the ledger once: useful or not useful. Later result
 still reported, but they are exploration; they do not overturn the registered
 judgment.
 
+**The untouched holdout.** The next `evaluation_plan.holdout_trades` paper trades
+(default 100) decided after the judgment are the holdout. Their outcomes are sealed:
+reports, the terminal interface and the research assistant hide every outcome
+recorded after the judgment, and rule retirement pauses so the rules stay fixed.
+When the last holdout trade closes, the monitor opens the holdout by itself, runs the
+same evaluation once, and writes a `holdout_opened` entry saying whether the result
+has the same sign as the judged sample. The ledger accepts that entry once per book.
+Sealing hides summaries, not the ledger: the owner can still export raw entries, and
+the timestamps show whether anything was published before the holdout opened.
+Drawdown and data-quality protection always read every outcome.
+
 ## 7. Kill rules
 
 | Trigger | Action | Lifted by |
