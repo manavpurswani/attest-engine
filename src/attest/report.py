@@ -272,8 +272,8 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
             ["Mean excess return", pct(base.mean_excess)], ["95% interval", ci_text(base.ci)],
             ["Share beating the benchmark", pct(base.hit_rate, signed=False)],
             ["Largest paper drawdown", pct(base.max_drawdown, signed=False)],
-            ["Verdict", base.verdict],
         ], numeric={1}),
+        Para(f"Verdict: the base layer {base.verdict}."),
     ])
 
     ov = [Para("Each base idea gets a label from the rules registered for its trade type. "
@@ -301,10 +301,17 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
                          t.groups["neutral"].n, pct(t.diff_confirmed.get("mean")),
                          ci_text(t.diff_confirmed.get("ci")), p_text(t.p_adjusted),
                          t.conclusion])
+    cols = ["Rule", "State", "Epoch", "Confirmed", "Neutral", "Difference", "95% interval",
+            "p corrected", "Result"]
+    if per_rule and all(r[2] in (1, None) for r in per_rule):  # one epoch: drop the column
+        per_rule = [r[:2] + r[3:] for r in per_rule]
+        cols = cols[:2] + cols[3:]
+    num = {i for i, c in enumerate(cols) if c in ("Epoch", "Confirmed", "Neutral", "Difference",
+                                                  "95% interval", "p corrected")}
     rules_sec = Section("Rule by rule", [
-        Table(["Rule", "State", "Epoch", "Confirmed", "Neutral", "Confirmed minus neutral",
-               "95% interval", "p corrected", "Result"], per_rule, numeric={2, 3, 4, 5, 6, 7})
-        if per_rule else Para("No rule has labelled an idea yet.")])
+        Para("Difference is confirmed minus neutral, mean excess return after costs."),
+        Table(cols, per_rule, numeric=num) if per_rule
+        else Para("No rule has labelled an idea yet.")])
 
     stab = [[s["name"].capitalize(), s["n_confirmed"], s["n_neutral"], pct(s["diff"])]
             for s in pooled.subperiods + pooled.regimes]
@@ -502,10 +509,12 @@ ul{margin:0 0 16px;padding-left:20px;max-width:72ch}li{margin:0 0 6px}
 .meta{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--muted);margin:0 0 8px}
 .meta b{font-weight:600;color:var(--ink)}
 .mono,.meta code{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.callout{background:var(--surface);border:1px solid var(--line);border-left:4px solid
-var(--accent);border-radius:6px;padding:16px 18px;margin:0 0 18px}
+.callout{background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid
+color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:6px;padding:16px 18px;
+margin:0 0 18px}
 .callout strong{display:block;font:600 18px/1.3 var(--serif);margin-bottom:6px}
-.callout.synthetic{border-left-color:var(--warn)}
+.callout.synthetic{background:color-mix(in srgb,var(--warn) 10%,var(--surface));
+border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
 .callout p{margin:0}
 .tablewrap{overflow-x:auto;margin:0 0 18px;border:1px solid var(--line);border-radius:6px;
 background:var(--surface)}
