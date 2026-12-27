@@ -1,4 +1,4 @@
-"""Read-only HTTP interface for the terminal (meridian-terminal), contract version 1.
+"""Read-only HTTP interface for the terminal (contrastia), contract version 1.
 
 The terminal reads ideas, labels, checks, label statistics, evidence, snapshots and
 the ledger from here. It can never change any of them, and neither can anyone else
@@ -11,7 +11,7 @@ through this server:
 * Serves alternative-data evidence only, never rows of base price feeds, and withholds
   the identity of aircraft not on an airline callsign (as the assistant does).
 
-The contract itself is ``meridian-terminal/docs/ENGINE-CONTRACT.md``.
+The contract itself is ``contrastia/docs/ENGINE-CONTRACT.md``.
 """
 
 from __future__ import annotations
