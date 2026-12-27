@@ -1,0 +1,18 @@
+# One pre-registered overlay check. Register it with
+# `attest book rule <book_id> rules/airline_traffic.yaml` before any outcome exists.
+# At most two checks per trade type; a third needs --new-epoch, which resets the evidence.
+# Tickers AAA and BBB are invented placeholders.
+rule_id: airline_hub_traffic_28d
+version: 1
+trade_type: airline
+feed: adsblol_aircraft
+entity_link:
+  field: region                       # count aircraft seen around these places
+  map: {AAA: [KATL], BBB: [KORD]}     # place ids from src/attest/defaults/collectors.yaml
+  public_basis: each airline's own published hub list
+measure: record_count
+window_days: 28                       # a multiple of 7
+baseline: {kind: own_history, windows: 8}
+threshold: {z: 1.0}
+direction: higher_supports_long
+exclude_flags: []

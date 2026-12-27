@@ -1,0 +1,29 @@
+# Example mandate. Copy this folder to data/private/books/<book_id>/ and edit.
+# The file's hash goes into the ledger at `attest book create`; later edits need
+# `attest book mandate-change <book_id> --reason ...`, which is dated and cannot be backdated.
+book_id: example
+name: Example paper book
+benchmark: equal-weight universe, same dates
+limits:
+  max_position_pct: 10        # each paper position is at most this share of the book
+  max_sector_pct: 40
+  max_drawdown_pct: 20        # past this, new paper trades pause until a written review
+  holding_days: 20            # trading days from entry to exit
+  max_open_positions: 10
+allowed_feeds: [my_prices, sec_companyfacts, adsblol_aircraft]
+evaluation_plan:              # fixed before the first trade
+  min_per_group: 30
+  min_effect: 0.005           # smallest confirmed-minus-neutral difference worth having
+  alpha: 0.05
+kill_rules:
+  max_silence_hours: 48
+  max_quality_incidents: 5
+  judge_overlay_after_trades: 200
+paper:
+  price_feed: my_prices       # a private feed entry; see docs/COLLECTING.md
+  fundamentals_feed: sec_companyfacts
+  top_n: 5
+  universe:                   # ticker: trade type (the trade type picks the overlay rules)
+    AAA: airline
+    BBB: airline
+    CCC: energy_producer

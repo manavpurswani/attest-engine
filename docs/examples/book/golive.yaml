@@ -1,0 +1,8 @@
+# Written once with `attest book golive <book_id>`, before any paper trade, and never edited.
+# Evidence only: the ledger refuses dates and personal milestones.
+criteria:
+  - {metric: min_closed_paper_trades, op: ">=", value: 200}
+  - {metric: min_labels_per_group, op: ">=", value: 30}
+  - {metric: base_excess_return_after_costs_ci_low, op: ">", value: 0}
+  - {metric: confirmed_minus_neutral_ci_low, op: ">", value: 0}
+  - {metric: max_drawdown, op: "<=", value: 0.20}

@@ -67,6 +67,9 @@ data/private/books/<book_id>/golive.yaml    go-live criteria, written once befor
 data/private/books/<book_id>/rules/*.yaml   overlay rules (feed, entity link, window, baseline, threshold)
 ```
 
+A commented example of all three, checked by the test suite, is in
+[docs/examples/book](docs/examples/book).
+
 ```sh
 uv run attest init
 uv run attest book create mybook          # hashes the mandate into the ledger
