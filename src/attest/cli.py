@@ -150,6 +150,29 @@ def collect(name: str, since: str | None = None, until: str | None = None,
         raise typer.Exit(1)
 
 
+@app.command("import-prices")
+def import_prices(path: Path, feed: Annotated[str, typer.Option(help="A private base feed "
+                                                                "with endpoint: file.")],
+                  adjusted: Annotated[bool, typer.Option(
+                      "--adjusted/--unadjusted", help="Are the closes split-adjusted?")],
+                  data: DataOpt = None) -> None:
+    """Load your own daily prices from CSV (date,ticker,close[,volume])."""
+    from attest.collectors.csvprices import import_prices_csv
+
+    ws = ws_for(data)
+    store = ws.store()
+    try:
+        rep = import_prices_csv(store, ws.registry(), feed, path, adjusted=adjusted)
+    finally:
+        store.close()
+    out.print(f"{rep.status}: {rep.rows} rows read, {rep.written} bars written, "
+              f"{rep.unchanged} unchanged, {len(rep.rejected)} rejected")
+    for r in rep.rejected[:20]:
+        out.print(f"  {r}")
+    if rep.status in ("failed", "blocked"):
+        raise typer.Exit(1)
+
+
 @app.command()
 def health(feed: str | None = None, limit: int = 10, data: DataOpt = None) -> None:
     """Recent collector runs and recorded gaps."""
