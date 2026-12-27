@@ -104,3 +104,22 @@ def test_unknown_idea_is_refused_cleanly(assistant, tmp_path):
     res = asyncio.run(server.call_tool("idea_evidence", {"book_id": "demo",
                                                          "idea_id": "nope"}))
     assert "invalid request" in json.dumps(res.model_dump(), default=str)
+
+
+def test_private_aircraft_identity_is_withheld(store, registry, tmp_path, clock):
+    terms = registry.get("adsblol_aircraft").terms_ref
+    raw = store.put_raw("adsblol_aircraft", "t", {}, b"x", terms_ref=terms)
+    store.add_records("adsblol_aircraft", "t", [
+        NewRecord(record_key="a", event_time=T0, entity_type="aircraft", entity_id="a1b2c3",
+                  payload={"flight": "DAL123", "r": "N101DA"}, region="KATL"),
+        NewRecord(record_key="b", event_time=T0, entity_type="aircraft", entity_id="d4e5f6",
+                  payload={"flight": "N12345", "r": "N12345"}, region="KATL")],
+        raw_ids=[raw.raw_id], parser="t@1", terms_ref=terms)
+    a = Assistant(tmp_path / "data", registry)
+    out = a.query_records("adsblol_aircraft")
+    by = {r["record_id"]: r for r in out["records"]}
+    text = json.dumps(out)
+    assert "N12345" not in text and "d4e5f6" not in text
+    assert "DAL123" in text
+    counts = json.dumps(a.count_records("adsblol_aircraft", "2024-01-01", "2026-01-01"))
+    assert "d4e5f6" not in counts and len(by) == 2

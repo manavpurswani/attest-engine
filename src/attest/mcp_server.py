@@ -20,13 +20,14 @@ through these tools. The rules, enforced here rather than left to the model:
 from __future__ import annotations
 
 import functools
+import re
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from attest import switches
-from attest.core import DISCLAIMER, AttestError, parse_iso
+from attest.core import DISCLAIMER, AttestError, parse_iso, sha256_hex
 from attest.ledger import Ledger
 from attest.paper import book_record
 from attest.registry import Registry, load_registry
@@ -56,12 +57,35 @@ def _when(s: str | None) -> datetime | None:
     return parse_iso(s)
 
 
+#: An airline flight's callsign: three-letter ICAO operator code, then a number.
+_AIRLINE_CALLSIGN = re.compile(r"^[A-Z]{3}[0-9][0-9A-Z]{0,3}$")
+
+
+def _minimise(r: Record) -> tuple[str | None, dict[str, Any]]:
+    """Aircraft that are not on an airline callsign may belong to a private person.
+
+    Their registration, callsign and transponder id are replaced with a stable
+    pseudonym before anything reaches the model, so movements of private persons
+    are never handed to an outside service in identifiable form.
+    """
+    if r.entity_type != "aircraft":
+        return r.entity_id, r.payload
+    callsign = str(r.payload.get("flight") or "").strip().upper()
+    if _AIRLINE_CALLSIGN.match(callsign):
+        return r.entity_id, r.payload
+    pseud = "aircraft-" + sha256_hex(f"attest:{r.entity_id}".encode())[:10]
+    payload = {k: v for k, v in r.payload.items() if k not in ("flight", "r")}
+    payload["identity"] = "withheld: not an airline callsign"
+    return pseud, payload
+
+
 def _cite(r: Record) -> dict[str, Any]:
+    entity_id, payload = _minimise(r)
     return {"record_id": r.record_id, "feed_id": r.feed_id, "version": r.version,
             "event_time": r.event_time.isoformat(),
             "ingestion_time": r.ingestion_time.isoformat(),
-            "entity": {"type": r.entity_type, "id": r.entity_id}, "region": r.region,
-            "lat": r.lat, "lon": r.lon, "payload": r.payload,
+            "entity": {"type": r.entity_type, "id": entity_id}, "region": r.region,
+            "lat": r.lat, "lon": r.lon, "payload": payload,
             "quality_flags": list(r.quality_flags)}
 
 
@@ -151,8 +175,12 @@ class Assistant:
             st.close()
         groups: dict[str, list[str]] = {}
         for r in recs:
-            key = (r.event_time.date().isoformat() if group_by == "day"
-                   else getattr(r, group_by) or "(none)")
+            if group_by == "day":
+                key = r.event_time.date().isoformat()
+            elif group_by == "entity_id":
+                key = _minimise(r)[0] or "(none)"
+            else:
+                key = r.region or "(none)"
             groups.setdefault(key, []).append(r.record_id)
         flags = Counter(f for r in recs for f in r.quality_flags)
         rows = [{"group": k, "count": len(v), "record_ids": v[:100],
