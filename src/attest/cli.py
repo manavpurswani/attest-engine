@@ -173,6 +173,28 @@ def import_prices(path: Path, feed: Annotated[str, typer.Option(help="A private 
         raise typer.Exit(1)
 
 
+@app.command("import-parallax")
+def import_parallax(path: Path, data: DataOpt = None) -> None:
+    """Check a perception-lab evidence export and load it (camera counts, quarantined)."""
+    from attest.collectors.parallax import import_export
+
+    ws = ws_for(data)
+    store = ws.store()
+    try:
+        rep = import_export(store, ws.registry(), path)
+    finally:
+        store.close()
+    out.print(f"{rep.status}: export {rep.export_id or '?'}, {rep.series} series, "
+              f"{rep.points} buckets, {rep.written} records written, {rep.unchanged} "
+              f"unchanged, {rep.gaps} gap buckets")
+    for line in rep.problems[:30]:
+        out.print(f"  refused: {line}")
+    for line in rep.warnings:
+        out.print(f"  warning: {line}")
+    if rep.status != "ok":
+        raise typer.Exit(1)
+
+
 @app.command()
 def health(feed: str | None = None, limit: int = 10, data: DataOpt = None) -> None:
     """Recent collector runs and recorded gaps."""

@@ -51,3 +51,20 @@ def test_demo_reports_and_ledger_round_trip(tmp_path):
     assert invoke("ledger", "verify-export", str(out)).exit_code == 1
     st = invoke("book", "status", "demo", "--data", str(d))
     assert "trades_paused" in st.output
+
+
+def test_import_parallax_checks_a_lab_export(tmp_path):
+    from pathlib import Path
+
+    d = str(tmp_path / "d")
+    invoke("init", "--data", d)
+    fixture = Path(__file__).parent / "fixtures" / "parallax_synthetic_export.json"
+    r = invoke("import-parallax", str(fixture), "--data", d)
+    assert r.exit_code == 0, r.output
+    assert "pipeline test" in r.output and "0 records written" in r.output
+    bad = json.loads(fixture.read_text("utf-8"))
+    bad["gates"][0]["passed"] = False
+    p = tmp_path / "bad.json"
+    p.write_text(json.dumps(bad), "utf-8")
+    r = invoke("import-parallax", str(p), "--data", d)
+    assert r.exit_code == 1 and "refused" in r.output

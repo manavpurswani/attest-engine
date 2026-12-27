@@ -50,6 +50,11 @@ class Feed:
         return self.raw["role"]
 
     @property
+    def quarantined_on_intake(self) -> bool:
+        """New feeds held back from labels until a book's written review releases them."""
+        return self.raw.get("intake") == "quarantined"
+
+    @property
     def name(self) -> str:
         return self.raw["name"]
 

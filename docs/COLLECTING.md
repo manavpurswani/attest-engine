@@ -65,3 +65,32 @@ Then `uv run attest import-prices prices.csv --feed my_prices --adjusted` (or
 `--unadjusted`). Columns: `date,ticker,close[,volume]`. Bad rows are reported,
 never guessed. Split-adjusted files are flagged `adjusted_prices`: adjusted history
 changes after every split, which is a quiet form of look-ahead.
+
+## Camera counts from the perception lab
+
+`parallax-lab` writes evidence exports (`parallax.evidence-export` 1.x). Load one with
+
+```sh
+uv run attest import-parallax path/to/export.json
+```
+
+The importer refuses the file, listing every reason, unless the format and major
+version are right, all four lab gates passed, the clip's own terms say yes to analysis
+and to storing derived counts (with an origin, an owner and a check date at most 90
+days old), every series is validated, buckets are contiguous with
+`low <= value <= high`, and the file holds no image data. Bucket times must be real
+times: an export with only clip offsets is refused, so enter the recording time in
+the lab first. A synthetic export is checked end to end and reported as a pipeline
+test; nothing from it is stored.
+
+Accepted counts keep their `low` and `high`. Gap buckets are stored and recorded as
+gaps, and `condition_mismatch` becomes a quality flag. The feed is quarantined on
+intake: rules that read it label `not_evaluated` in a book until a written review
+releases it:
+
+```sh
+uv run attest book lift <book_id> release_feed --feed parallax_camera_counts \
+  --review "Read the clip terms and checked the counts against the video."
+```
+
+The engine never sends anything back to the lab.

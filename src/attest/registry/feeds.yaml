@@ -515,15 +515,20 @@ feeds:
     operator: parallax-lab (separate project), from camera streams whose terms it records
     endpoint: file
     key_env: null
+    intake: quarantined
+    format: parallax.evidence-export 1.x (the lab's docs/EXPORT-FORMAT.md)
     terms:
       status: open_with_conditions
       summary: >-
         Terms depend on each camera stream. Every export must carry its own source
         terms and date checked and pass the intake checks (VISION section 15); an
-        export whose stream terms do not allow derived counts is refused.
+        export whose stream terms do not allow analysis and derived counts, or whose
+        terms are unknown, is refused.
       conditions:
-        - Per-export terms check at intake.
-      checked: 2026-12-26
+        - Per-export terms check at intake (attest.collectors.parallax).
+        - Synthetic exports are pipeline tests and never stored as evidence.
+        - Quarantined on intake; a book's written review releases it for labels.
+      checked: 2026-12-27
       sources: []
     history: forward_only
     latency: n/a

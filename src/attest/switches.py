@@ -41,6 +41,8 @@ class SwitchState:
     overlay_frozen: str | None = None
     labels_paused: dict[str, str] = field(default_factory=dict)
     quarantined: dict[str, str] = field(default_factory=dict)
+    #: feeds a written review released (needed for feeds quarantined on intake)
+    released: set[str] = field(default_factory=set)
     overlay_not_useful: dict[str, Any] | None = None
     #: the one-time judgment at the pre-registered number of paper trades, either way
     overlay_verdict: dict[str, Any] | None = None
@@ -77,8 +79,10 @@ def state(ledger: Ledger, book_id: str) -> SwitchState:
         elif what == "quarantine":
             if on:
                 st.quarantined[b["feed"]] = reason
+                st.released.discard(b["feed"])
             else:
                 st.quarantined.pop(b["feed"], None)
+                st.released.add(b["feed"])
         elif what == "verdict" and st.overlay_verdict is None:  # judged once only
             st.overlay_verdict = {"action": b["action"], "trigger": b["trigger"],
                                   "detail": b.get("detail"), "numbers": b.get("numbers"),

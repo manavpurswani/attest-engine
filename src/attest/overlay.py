@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from attest import switches
 from attest.core import parse_iso
 from attest.ledger import Entry, Ledger
 from attest.registry import COLLECTABLE, Registry
@@ -184,12 +185,18 @@ def label_idea(store: EvidenceStore, registry: Registry, ledger: Ledger, book_id
             "rule_id": None, "rule_version": None, "label": "not_evaluated",
             "reason": f"no registered rule for trade type {idea.body['trade_type']}"})]
     out = []
+    released = switches.state(ledger, book_id).released
     for r in rules:
         rule = r.body.get("rule")
         if rule is None:
             raise ValueError("rule text is private; pass it in from the book's files")
         silence = (max_silence or {}).get(rule["feed"])
         block = (blocked_feeds or {}).get(rule["feed"])
+        feed = registry.feeds.get(rule["feed"])
+        if not block and feed is not None and feed.quarantined_on_intake \
+                and rule["feed"] not in released:
+            block = ("feed quarantined on intake: a written review must release it for this "
+                     "book (attest book lift <book> release_feed --feed ...)")
         if block:
             m = Measurement("not_evaluated", block)
         else:
