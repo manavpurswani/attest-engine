@@ -89,3 +89,18 @@ def test_server_exposes_only_read_only_tools(assistant, tmp_path):
     res = asyncio.run(server.call_tool("query_records", {"feed_id": PRICES}))
     text = json.dumps(res.model_dump(), default=str)
     assert "AI-tool access" in text and "DAL" not in text
+
+
+def test_bad_input_is_refused_without_a_stack_trace(assistant, tmp_path):
+    server = build_server(tmp_path / "data")
+    res = asyncio.run(server.call_tool("query_records", {"feed_id": "synthetic_activity",
+                                                         "as_of": "not-a-date"}))
+    text = json.dumps(res.model_dump(), default=str)
+    assert "invalid request" in text and "Traceback" not in text
+
+
+def test_unknown_idea_is_refused_cleanly(assistant, tmp_path):
+    server = build_server(tmp_path / "data")
+    res = asyncio.run(server.call_tool("idea_evidence", {"book_id": "demo",
+                                                         "idea_id": "nope"}))
+    assert "invalid request" in json.dumps(res.model_dump(), default=str)
