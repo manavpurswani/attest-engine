@@ -28,7 +28,7 @@ A research engine that (1) produces base trade ideas with ordinary, well-underst
 
 ## Interfaces with the other projects
 - **Perception lab** (`parallax-lab`, separate repo) exports time series into this store through the intake checks. It never writes labels. See "Perception-lab intake" in `docs/VISION.md`.
-- **Terminal** (`meridian-terminal`, separate repo) reads ideas, labels, checks, ledger entries and evidence snapshots through a read-only interface. It cannot change labels or rules.
+- **Terminal** (`contrastia`, separate repo) reads ideas, labels, checks, ledger entries and evidence snapshots through a read-only interface. It cannot change labels or rules.
 - Neither depends on the other's cache. Each project must run if the others are missing.
 
 ## Proposed build order (owner has not approved this yet)
@@ -37,6 +37,6 @@ Slice 1 only: evidence store (raw layer, both timestamps, entity field, quality 
 ## Unverified or open (check before relying on)
 - Which free feeds have recoverable history; assume forward-only until shown otherwise.
 - Exact terms of every free feed (including commercial use).
-- Argentine rules for brokerage access, moving money abroad and taxes: not researched. Do not assume anything.
+- The owner's country's rules for brokerage access, moving money abroad and taxes: not researched. Do not assume anything.
 - Jansen's repository: code is MIT, the book is paid, some datasets need separate licenses or keys. Free data: `data/download_all.py --free-only` (about 4 GB) or `--skip-firm-characteristics` (about 75 MB). Docker needed on Apple Silicon; WSL2 on Windows.
 - The owner's computer and operating system are not known yet.
