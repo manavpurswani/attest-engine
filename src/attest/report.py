@@ -239,8 +239,11 @@ def evaluation_report(store: EvidenceStore, registry: Registry, ledger: Ledger, 
     verdict = _reasons(pooled)
     st = switches.state(ledger, book_id)
     if st.overlay_verdict is not None:
+        later = ("outcomes after it are reported as exploration"
+                 if ledger.entries(book_id, kinds=("holdout_opened",))
+                 else "outcomes after it are sealed in the holdout")
         verdict += (f" The pre-registered judgment ({_verdict_text(st)}) is the test result; "
-                    "outcomes after it are reported as exploration.")
+                    f"{later}.")
     trust = Section("Can this be trusted?", [
         Callout("verdict", f"Overlay: {pooled.conclusion}. Base layer: {base.verdict}.",
                 verdict),
