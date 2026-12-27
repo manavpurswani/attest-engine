@@ -293,3 +293,29 @@ def test_sec_user_agent_is_sent_but_never_stored(store, registry):
     assert r.available_time_assumed == datetime(2024, 2, 11, 12, tzinfo=UTC)
     everything = json.dumps([dict(x) for x in store.conn.execute("SELECT * FROM raw_responses")])
     assert "you@example.com" not in everything
+
+
+def test_network_blips_are_retried_then_recorded_as_a_gap(store, registry):
+    from attest.collectors.base import TRANSIENT_RETRIES
+
+    tries = []
+
+    def flaky(req):
+        tries.append(req)
+        if len(tries) <= 2:
+            raise httpx.ConnectError("connection reset by peer", request=req)
+        return httpx.Response(200, content=USGS_BODY)
+    waits = []
+    c = USGSEarthquakes(client(flaky), sleep=waits.append)
+    win = {"start": datetime(2025, 1, 1, tzinfo=UTC), "end": datetime(2025, 1, 2, tzinfo=UTC)}
+    rep = run_collector(c, store, registry, **win)
+    assert rep.status == "ok" and rep.records_written == 2 and len(tries) == 3
+    assert len([w for w in waits if w >= 30]) == 2
+
+    def down(req):
+        raise httpx.ConnectError("nodename nor servname provided", request=req)
+    calls = []
+    rep = run_collector(USGSEarthquakes(client(lambda r: calls.append(r) or down(r)),
+                                        sleep=nosleep), store, registry, **win)
+    assert rep.status == "failed" and len(calls) == TRANSIENT_RETRIES + 1
+    assert store.gaps("usgs_earthquakes")

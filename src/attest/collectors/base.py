@@ -44,6 +44,9 @@ class CollectorError(AttestError):
 
 #: A feed whose terms were not re-read within this many days is not collected.
 TERMS_MAX_AGE_DAYS = 90
+#: tries again after a network error (not after an HTTP error status)
+TRANSIENT_RETRIES = 3
+RETRY_WAIT_S = 30.0
 
 
 class RateLimited(CollectorError):
@@ -133,8 +136,19 @@ class Collector:
         wait = self.min_interval - (time.monotonic() - self._last_request)
         if wait > 0:
             self.sleep(wait)
-        resp = self.http.get(url, params=params, headers=headers)
-        self._last_request = time.monotonic()
+        for attempt in range(TRANSIENT_RETRIES + 1):
+            try:
+                resp = self.http.get(url, params=params, headers=headers)
+                break
+            except (httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError,
+                    httpx.ConnectTimeout, httpx.ReadTimeout):
+                # A dropped connection or a DNS blip: wait and try the same request
+                # again, a few times, before the run stops and records a gap.
+                if attempt == TRANSIENT_RETRIES:
+                    raise
+                self.sleep(RETRY_WAIT_S * (attempt + 1))
+            finally:
+                self._last_request = time.monotonic()
         if resp.status_code == 429:
             raise RateLimited(f"{self.feed_id}: source returned 429 (rate limit); stopping")
         return resp
