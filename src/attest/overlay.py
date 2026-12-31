@@ -73,7 +73,9 @@ def _count(records: Sequence[Record], measure: str) -> float:
     if measure == "distinct_entities":
         return float(len({r.entity_id for r in records if r.entity_id}))
     if measure == "sum_payload":
-        return float(sum(float(r.payload.get("value", 0) or 0) for r in records))
+        # Records whose value is a mean (camera occupancy) carry an additive sum_value.
+        return float(sum(float(r.payload.get("sum_value", r.payload.get("value", 0)) or 0)
+                         for r in records))
     return float(sum(1 for r in records if "empty_snapshot" not in r.quality_flags))
 
 

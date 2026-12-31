@@ -68,7 +68,8 @@ changes after every split, which is a quiet form of look-ahead.
 
 ## Camera counts from the perception lab
 
-`parallax-lab` writes evidence exports (`parallax.evidence-export` 1.x). Load one with
+`parallax-lab` writes evidence exports (`parallax.evidence-export` 2.x; 1.x files are
+still read, each with its own version's rules). Load one with
 
 ```sh
 uv run attest import-parallax path/to/export.json
@@ -82,6 +83,17 @@ days old), every series is validated, buckets are contiguous with
 times: an export with only clip offsets is refused, so enter the recording time in
 the lab first. A synthetic export is checked end to end and reported as a pipeline
 test; nothing from it is stored.
+
+Version 2 adds zone occupancy (the time-weighted mean number of objects in a zone per
+bucket, with its measured error) and says where the recording's start came from. A
+start typed by a person or confirmed from the file's metadata is accepted as is. A
+start taken from the file's modified time is the weakest source, because copying a
+file changes it: it is accepted, shown as a warning and flagged
+`start_from_file_modified_time` on every record. Any field named like `dwell` is
+refused; dwell stays in the lab.
+
+Occupancy is a mean, so it is stored as a mean, and a `sum_payload` rule adds its
+object-seconds (value times bucket length) instead.
 
 Accepted counts keep their `low` and `high`. Gap buckets are stored and recorded as
 gaps, and `condition_mismatch` becomes a quality flag. The feed is quarantined on
