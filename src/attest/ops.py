@@ -75,6 +75,8 @@ def book_config(mandate: dict[str, Any]) -> BookConfig:
                       holding_days=int(lim["holding_days"]),
                       max_open_positions=int(lim["max_open_positions"]),
                       position_notional=float(p.get("position_notional", 10_000)),
+                      max_position_pct=float(lim.get("max_position_pct", 100)),
+                      max_sector_pct=float(lim.get("max_sector_pct", 100)),
                       model=p.get("model", "composite"), costs=costs)
 
 

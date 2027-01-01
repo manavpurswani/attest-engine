@@ -22,7 +22,7 @@ import pandas as pd
 
 from attest import base as base_layer
 from attest import switches
-from attest.core import iso, new_id, parse_iso
+from attest.core import InvariantViolation, iso, new_id, parse_iso
 from attest.ledger import Entry, Ledger
 from attest.overlay import label_idea
 from attest.registry import Registry
@@ -54,6 +54,20 @@ def close_time(d: date) -> datetime:
     return datetime.combine(d, time(16, 0), tzinfo=NY).astimezone(UTC)
 
 
+def judgment_start(last_day: date, decision_time: datetime) -> datetime:
+    """The first weekday close after both the last price used and the decision.
+
+    The next close after the last bar is usually right, but not when the newest bar is
+    not in the store yet (Massive serves a day from 8:15 PM ET) or the decision runs
+    late: that close has already passed, and an idea may never be judged on a price
+    that existed when it was written.
+    """
+    d = next_weekday(last_day)
+    while close_time(d) <= decision_time:
+        d = next_weekday(d)
+    return close_time(d)
+
+
 def next_weekday(d: date) -> date:
     d = d + timedelta(days=1)
     while d.weekday() >= 5:
@@ -72,12 +86,29 @@ class BookConfig:
     holding_days: int = 21
     max_open_positions: int = 10
     position_notional: float = 10_000.0
+    #: each open position is an equal 1/max_open_positions share of the paper book
+    max_position_pct: float = 100.0
+    #: share of the book one trade type may hold (the engine's sectors are trade types)
+    max_sector_pct: float = 100.0
     model: str = "composite"
     costs: CostModel = CostModel()
 
     @property
     def universe(self) -> list[str]:
         return sorted(self.trade_types)
+
+    @property
+    def position_pct(self) -> float:
+        return 100.0 / self.max_open_positions
+
+    def __post_init__(self) -> None:
+        if self.position_pct > self.max_position_pct + 1e-9:
+            raise InvariantViolation(
+                f"{self.max_open_positions} equal positions are {self.position_pct:.1f}% each, "
+                f"above the mandate's max_position_pct {self.max_position_pct}")
+
+    def max_per_trade_type(self) -> int:
+        return int(self.max_sector_pct / self.position_pct + 1e-9)
 
 
 def _input_feeds(cfg: BookConfig) -> list[str]:
@@ -114,13 +145,15 @@ def decide(store: EvidenceStore, registry: Registry, ledger: Ledger, cfg: BookCo
     combined = base_layer.composite(scores)
     ideas = base_layer.rank(scores, combined, top_n=cfg.top_n, allow_short=cfg.allow_short)
     last_day = panel.close.index[-1]
-    judgment = close_time(next_weekday(last_day))
+    judgment = judgment_start(last_day, decision_time)
     model_version = f"{cfg.model}@1:{'+'.join(scores.columns)}"
     st = switches.state(ledger, cfg.book_id)
     stop = st.trades_paused
     frozen = st.overlay_frozen is not None
     blocked = st.blocked_feeds()
     held = open_positions(ledger, cfg.book_id)
+    held_types = {e.body["idea_id"]: e.body["trade_type"]
+                  for e in ledger.entries(cfg.book_id, kinds=("idea",))}
     written = []
     for it in ideas:
         idea = ledger.append(cfg.book_id, "idea", {
@@ -139,9 +172,15 @@ def decide(store: EvidenceStore, registry: Registry, ledger: Ledger, cfg: BookCo
             action, reason = "skipped", f"new paper trades paused: {stop}"
         elif len(held) >= cfg.max_open_positions:
             action, reason = "skipped", "max open positions reached"
+        elif sum(1 for i in held if held_types.get(i) == idea.body["trade_type"]) \
+                >= cfg.max_per_trade_type():
+            action, reason = "skipped", (
+                f"sector limit: {idea.body['trade_type']} already holds "
+                f"{cfg.max_per_trade_type()} positions ({cfg.max_sector_pct:g}% of the book)")
         else:
             action, reason = "entered", f"base rank {it.rank}"
             held.add(idea.body["idea_id"])
+        held_types[idea.body["idea_id"]] = idea.body["trade_type"]
         ledger.append(cfg.book_id, "decision", {"idea_id": idea.body["idea_id"],
                                                 "action": action, "reason": reason})
     return written

@@ -122,6 +122,8 @@ def run_demo(data_dir: Path, params: DemoParams = DemoParams(), *,
     cfg = BookConfig(book_id=book_id, price_feed="synthetic_prices",
                      fundamentals_feed="synthetic_fundamentals", trade_types=tickers,
                      top_n=8, holding_days=20, max_open_positions=10,
+                     max_position_pct=mandate["limits"]["max_position_pct"],
+                     max_sector_pct=mandate["limits"]["max_sector_pct"],
                      costs=CostModel())
 
     policy = monitor.KillPolicy.from_mandate(mandate)
