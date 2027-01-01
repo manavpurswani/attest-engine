@@ -52,9 +52,14 @@ simulated clock and runs the whole method: base ideas from momentum, low volatil
 and earnings yield; four pre-registered overlay rules; labels; paper trades with
 costs; kill rules; and the evaluation. It exists to check that the method gives the
 right answer when the answer is known. With no planted effect the overlay comes out
-inconclusive and is reported as not useful after 150 paper trades. With a planted
-effect of 0.004 it comes out positive (adjusted p about 0.003). Both runs take about a
-minute.
+inconclusive and the pre-registered judgment, written after 200 paper trades, calls it
+not useful. With a planted effect of 0.004 it comes out positive (adjusted p about
+0.003). In both runs the next 100 paper trades stay sealed as a holdout until the last
+one closes, and then they are opened once. In the demo the holdout has the same sign
+as the judged sample but is too small for a verdict on its own, and the report says
+so. Each run takes about two minutes.
+
+![The demo's evaluation report: the trust checks come first](docs/img/evaluation-report.png)
 
 ## How a real book works
 
