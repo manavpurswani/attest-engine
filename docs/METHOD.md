@@ -50,7 +50,14 @@ with a content hash, and the numbers behind it.
 Every idea gets an outcome, traded or not, so labels are compared on the same base
 ideas rather than on whatever happened to be traded. The outcome is the return from
 the first close on or after the judgment start over the mandate's holding period,
-minus round-trip costs, minus an equal-weight benchmark over the same dates.
+minus round-trip costs, minus an equal-weight benchmark over the same dates. The
+judgment start is the first weekday close after both the last price the idea used and
+the moment it was written, so no idea is judged on a price that already existed.
+
+Paper positions are equal, each `1 / max_open_positions` of the book; a mandate whose
+equal positions would exceed `max_position_pct` is refused. An idea whose trade type
+already holds `max_sector_pct` of the book is skipped, with that reason, and still
+gets its outcome like any skipped idea.
 
 Costs per side: commission, half spread, slippage, and impact of
 `coef × 10,000 × sqrt(notional / average daily dollar volume)` basis points; shorts

@@ -57,6 +57,7 @@ class SwitchState:
         return {"trades_paused": self.trades_paused, "overlay_frozen": self.overlay_frozen,
                 "labels_paused": dict(self.labels_paused),
                 "quarantined": dict(self.quarantined),
+                "released": sorted(self.released),
                 "overlay_not_useful": self.overlay_not_useful,
                 "overlay_verdict": self.overlay_verdict}
 
