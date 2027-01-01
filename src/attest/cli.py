@@ -173,10 +173,10 @@ def import_prices(path: Path, feed: Annotated[str, typer.Option(help="A private 
         raise typer.Exit(1)
 
 
-@app.command("import-parallax")
-def import_parallax(path: Path, data: DataOpt = None) -> None:
-    """Check a perception-lab evidence export and load it (camera counts, quarantined)."""
-    from attest.collectors.parallax import import_export
+@app.command("import-scenemeter")
+def import_scenemeter(path: Path, data: DataOpt = None) -> None:
+    """Check a Scenemeter evidence export and load it (camera counts, quarantined)."""
+    from attest.collectors.scenemeter import import_export
 
     ws = ws_for(data)
     store = ws.store()
@@ -193,6 +193,13 @@ def import_parallax(path: Path, data: DataOpt = None) -> None:
         out.print(f"  warning: {line}")
     if rep.status != "ok":
         raise typer.Exit(1)
+
+
+@app.command("import-parallax", hidden=True, deprecated=True)
+def import_parallax(path: Path, data: DataOpt = None) -> None:
+    """Old name of import-scenemeter (the lab was called parallax-lab)."""
+    out.print("note: import-parallax is now import-scenemeter; the old name still works.")
+    import_scenemeter(path, data)
 
 
 @app.command()

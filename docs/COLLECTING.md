@@ -70,12 +70,15 @@ changes after every split, which is a quiet form of look-ahead.
 
 ## Camera counts from the perception lab
 
-`parallax-lab` writes evidence exports (`parallax.evidence-export` 2.x; 1.x files are
-still read, each with its own version's rules). Load one with
+Scenemeter (the lab was called `parallax-lab` before) writes evidence exports
+(`parallax.evidence-export` 2.x; 1.x files are still read, each with its own
+version's rules). Load one with
 
 ```sh
-uv run attest import-parallax path/to/export.json
+uv run attest import-scenemeter path/to/export.json
 ```
+
+The old command name, `attest import-parallax`, still works and says it was renamed.
 
 The importer refuses the file, listing every reason, unless the format and major
 version are right, all four lab gates passed, the clip's own terms say yes to analysis
@@ -103,7 +106,7 @@ intake: rules that read it label `not_evaluated` in a book until a written revie
 releases it:
 
 ```sh
-uv run attest book lift <book_id> release_feed --feed parallax_camera_counts \
+uv run attest book lift <book_id> release_feed --feed scenemeter_camera_counts \
   --review "Read the clip terms and checked the counts against the video."
 ```
 

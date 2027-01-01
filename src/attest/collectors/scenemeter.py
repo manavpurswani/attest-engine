@@ -1,4 +1,4 @@
-"""Intake for camera counts exported by the perception lab (parallax-lab).
+"""Intake for camera counts exported by the perception lab (Scenemeter, formerly parallax-lab).
 
 Format: ``parallax.evidence-export`` versions 1.x and 2.x (spec in the lab's
 ``docs/EXPORT-FORMAT.md``; each file is checked with the rules of its own major
@@ -39,7 +39,7 @@ stored with a ``gap`` flag and recorded as gaps, so a rule window that touches o
 cannot run. ``condition_mismatch`` becomes a quality flag on every record. The feed
 is also quarantined on intake (registry ``intake: quarantined``): labels ignore it
 in a book until a written review releases it with
-``attest book lift <book> release_feed --feed parallax_camera_counts``.
+``attest book lift <book> release_feed --feed scenemeter_camera_counts``.
 """
 
 from __future__ import annotations
@@ -57,9 +57,9 @@ from attest.core import AttestError, parse_iso
 from attest.registry import Registry
 from attest.store import EvidenceStore, NewRecord
 
-FEED_ID = "parallax_camera_counts"
+FEED_ID = "scenemeter_camera_counts"
 FORMAT = "parallax.evidence-export"
-PARSER = "parallax_export@2"
+PARSER = "scenemeter_export@2"
 START_SOURCES = ("typed", "file_modified_time")  # plus any "metadata:<tag>"
 #: kind -> (unit, statistic)
 SERIES_KINDS = {"line_count": ("count", "sum"), "speed": ("m/s", "median"),

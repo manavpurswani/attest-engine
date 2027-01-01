@@ -13,7 +13,7 @@ import pytest
 
 from attest import monitor
 from attest.books import create_book, register_rule
-from attest.collectors.parallax import FEED_ID, import_export, validate
+from attest.collectors.scenemeter import FEED_ID, import_export, validate
 from attest.core import SimulatedClock
 from attest.demo import demo_mandate
 from attest.ledger import Ledger

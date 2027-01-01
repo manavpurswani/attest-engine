@@ -545,15 +545,15 @@ feeds:
       verdict: not_evaluated
       reason: Depends on the file.
 
-  parallax_camera_counts:
-    name: Camera counts exported by the perception lab (parallax-lab)
+  scenemeter_camera_counts:
+    name: Camera counts exported by the perception lab (Scenemeter, formerly parallax-lab)
     role: alternative
     measures: Counts, occupancy or flow per zone and time bucket, with error estimates.
-    operator: parallax-lab (separate project), from camera streams whose terms it records
+    operator: Scenemeter (separate project, formerly parallax-lab), from camera streams whose terms it records
     endpoint: file
     key_env: null
     intake: quarantined
-    format: parallax.evidence-export 1.x (the lab's docs/EXPORT-FORMAT.md)
+    format: parallax.evidence-export 1.x and 2.x (the lab's docs/EXPORT-FORMAT.md)
     terms:
       status: open_with_conditions
       summary: >-
@@ -562,7 +562,7 @@ feeds:
         export whose stream terms do not allow analysis and derived counts, or whose
         terms are unknown, is refused.
       conditions:
-        - Per-export terms check at intake (attest.collectors.parallax).
+        - Per-export terms check at intake (attest.collectors.scenemeter).
         - Synthetic exports are pipeline tests and never stored as evidence.
         - Quarantined on intake; a book's written review releases it for labels.
       checked: 2026-12-27
