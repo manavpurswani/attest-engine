@@ -496,7 +496,7 @@ def ledger_verify_export(path: Path) -> None:
 # -------------------------------------------------------------------- demo
 @app.command()
 def demo(out_dir: Annotated[Path, typer.Option("--dir")] = Path("data/demo"),
-         effect: float = 0.0, years: float = 5.0, seed: int = 11) -> None:
+         effect: float = 0.0, years: float = 7.5, seed: int = 11) -> None:
     """Run the whole method on invented data, with a known answer, and write its reports."""
     from attest.demo import DemoParams, run_demo
 

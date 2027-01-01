@@ -364,7 +364,14 @@ def _holdout_text(ledger: Ledger, book_id: str, st: switches.SwitchState,
         return "none planned"
     opened = ledger.entries(book_id, kinds=("holdout_opened",))
     if opened:
-        return f"opened once on {opened[0].recorded_at:%Y-%m-%d}: {opened[0].body['detail']}"
+        n = opened[0].body.get("numbers") or {}
+        sign = {True: "same sign as", False: "opposite sign to"}.get(n.get("same_sign"),
+                                                                     "no comparison with")
+        return (f"opened once on {opened[0].recorded_at:%Y-%m-%d} after "
+                f"{opened[0].body.get('trades')} paper trades: {n.get('conclusion')}, "
+                f"confirmed minus neutral {pct(n.get('diff'))} "
+                f"(95% interval {ci_text(n.get('ci'))}), "
+                f"{sign} the judged sample")
     if st.overlay_verdict is None:
         return (f"the {plan.holdout_trades} paper trades after the judgment; they open "
                 "once, by themselves, when the last one closes")
