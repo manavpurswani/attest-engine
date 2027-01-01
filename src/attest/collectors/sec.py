@@ -91,6 +91,40 @@ class SECSubmissions(_SECBase):
         )]
 
 
+class SECCompanyTickers(_SECBase):
+    """The SEC's current ticker, CIK and company-name map, stored so names show offline.
+
+    One request fetches the whole file (about 10,000 companies). Each ticker becomes a
+    record keyed by the ticker; a later run writes a new version only when the name or
+    CIK changed, so the store keeps a dated history of the map from the first run on.
+    The SEC updates the file periodically and does not guarantee its accuracy or scope.
+    """
+
+    feed_id = "sec_company_tickers"
+    parser = "sec_company_tickers@1"
+    source = TICKERS
+
+    def fetch(self, start: datetime | None, end: datetime | None) -> Iterator[Fetched]:
+        resp = self.get(TICKERS, headers=self._headers())
+        yield Fetched(endpoint=TICKERS, params={}, body=resp.content,
+                      http_status=resp.status_code,
+                      content_type=resp.headers.get("content-type"))
+
+    def parse(self, fetched: Fetched, *, backfill: bool) -> list[NewRecord]:
+        now = datetime.now(UTC)
+        out: dict[str, NewRecord] = {}
+        for v in json.loads(fetched.body).values():
+            ticker = str(v.get("ticker") or "").upper().strip()
+            name = str(v.get("title") or "").strip()
+            if not ticker or not name or ticker in out:  # the file lists a company's main
+                continue                                 # ticker first; keep that one
+            out[ticker] = NewRecord(
+                record_key=ticker, event_time=now, entity_type="ticker", entity_id=ticker,
+                payload={"ticker": ticker, "cik": int(v["cik_str"]), "name": name},
+                quality_flags=["current_value_not_history"])
+        return list(out.values())
+
+
 class SECCompanyFacts(_SECBase):
     feed_id = "sec_companyfacts"
     parser = "sec_companyfacts@1"

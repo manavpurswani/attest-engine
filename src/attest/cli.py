@@ -375,8 +375,11 @@ def _book_run(data: Path | None, book_id: str, step: str, apply: bool = True) ->
         now = now_utc()
         if step == "decide":
             ideas = ops.run_decide(store, reg, lg, ctx, now)
+            from attest.names import company_names, label
+
+            names = company_names(store, {i.body["ticker"] for i in ideas}, as_of=now)
             for i in ideas:
-                out.print(f"idea {i.body['ticker']} {i.body['direction']} rank "
+                out.print(f"idea {label(i.body['ticker'], names)} {i.body['direction']} rank "
                           f"{i.body['rank']} ({i.body['trade_type']})")
             out.print(f"{len(ideas)} ideas written, labelled and decided.")
         elif step == "settle":

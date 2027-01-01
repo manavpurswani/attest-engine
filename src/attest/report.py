@@ -32,6 +32,7 @@ from attest.evaluate import (
 )
 from attest.ledger import Ledger
 from attest.monitor import Finding, KillPolicy, monitored_feeds, quality_incidents
+from attest.names import company_names
 from attest.paper import book_record
 from attest.registry import Registry
 from attest.store import EvidenceStore
@@ -410,6 +411,24 @@ def weekly_report(store: EvidenceStore, registry: Registry, ledger: Ledger, book
         ["Skipped", sum(1 for d in decisions if d.body["action"] == "skipped")],
         ["Outcomes settled", kinds["outcome"]],
     ], numeric={1})]
+    ideas = [e for e in entries if e.kind == "idea"]
+    if ideas:
+        synthetic = bool(created.body.get("synthetic"))
+        names = company_names(store, {e.body["ticker"] for e in ideas}, as_of=now)
+        by_idea: dict[str, list[str]] = {}
+        for e in labels:
+            by_idea.setdefault(e.body["idea_id"], []).append(e.body["label"])
+        act = {d.body["idea_id"]: d.body["action"] for d in decisions}
+        week.append(Para("This week's ideas" + (
+            " (company names from the SEC's ticker map, where it has one):" if not synthetic
+            else " (invented tickers):")))
+        week.append(Table(["Ticker", "Company", "Direction", "Trade type", "Label", "Decision"], [
+            [e.body["ticker"], names.get(e.body["ticker"].upper(), ""), e.body["direction"],
+             e.body["trade_type"], ", ".join(sorted(set(by_idea.get(e.body["idea_id"], [])))),
+             act.get(e.body["idea_id"], "")]
+            for e in ideas[:60]]))
+        if len(ideas) > 60:
+            week.append(Para(f"{len(ideas) - 60} more ideas this week are in the ledger."))
     lab_count = Counter(e.body["label"] for e in labels)
     if labels:
         week.append(Table(["Label", "This week"], [[lab, lab_count[lab]] for lab in LABEL_ORDER

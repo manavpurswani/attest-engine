@@ -372,6 +372,43 @@ feeds:
       verdict: not_evaluated
       reason: Used only to classify trade types.
 
+  sec_company_tickers:
+    name: SEC ticker, CIK and company-name map (company_tickers.json)
+    role: base
+    measures: The current ticker, CIK and EDGAR conformed company name of each listed filer.
+    operator: U.S. Securities and Exchange Commission (primary source)
+    endpoint: https://www.sec.gov/files/company_tickers.json
+    key_env: SEC_USER_AGENT
+    terms:
+      status: open
+      summary: >-
+        "Information presented on sec.gov is considered public information and may be
+        copied or further distributed by users of the web site without the SEC's
+        permission." Cite the SEC as the source; do not use the SEC seal or logos, or
+        imply affiliation. Automated access must declare a User-Agent and stay under 10
+        requests a second.
+      storage: allowed
+      derived_products: allowed
+      commercial_use: allowed, without implying SEC affiliation
+      attribution: "Source: U.S. Securities and Exchange Commission, EDGAR."
+      checked: 2027-01-01
+      sources:
+        - https://www.sec.gov/privacy
+        - https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+    history: forward_only
+    history_note: The file is the current map only; the store keeps versions from the first run on.
+    latency: Updated periodically by the SEC (no schedule is published).
+    rate_limit: One request per run.
+    coverage: Companies with a ticker that file with the SEC.
+    biases: >-
+      The SEC does not guarantee the file's accuracy or scope. Names are current, so an
+      old idea shows today's name for its ticker unless the store has an older version.
+    crowding: n/a
+    linked_trade_types: [all]
+    evaluation:
+      verdict: not_evaluated
+      reason: Display only; company names label tickers in reports and never feed a score.
+
   fred_series:
     name: FRED and ALFRED economic series (St. Louis Fed API)
     role: base

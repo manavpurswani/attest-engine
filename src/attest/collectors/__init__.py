@@ -5,7 +5,7 @@ from attest.collectors.base import Collector, RunReport, env_key, run_collector
 from attest.collectors.dma import DanishAIS
 from attest.collectors.firms import NasaFirms
 from attest.collectors.massive import MassiveCorporateActions, MassiveDailyBars
-from attest.collectors.sec import SECCompanyFacts, SECSubmissions
+from attest.collectors.sec import SECCompanyFacts, SECCompanyTickers, SECSubmissions
 from attest.collectors.usgs import USGSEarthquakes
 
 COLLECTORS: dict[str, type[Collector]] = {
@@ -15,6 +15,7 @@ COLLECTORS: dict[str, type[Collector]] = {
     "dma_ais": DanishAIS,
     "sec_companyfacts": SECCompanyFacts,
     "sec_submissions": SECSubmissions,
+    "sec_company_tickers": SECCompanyTickers,
     "massive_prices": MassiveDailyBars,
     "massive_corporate_actions": MassiveCorporateActions,
 }

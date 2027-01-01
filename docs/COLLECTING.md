@@ -12,7 +12,8 @@ Every run, in order:
 3. stops with a plain message if the feed needs a key and `.env` does not have it;
 4. stores each response exactly as received before parsing it;
 5. writes a run record (ok, partial, failed or blocked) and a gap for any window it
-   could not complete. A 429 ends the run; nothing retries in a loop.
+   could not complete. A dropped connection is retried three times, with a growing
+   wait; a 429 or any other HTTP error ends the run at once.
 
 | Collector | Key in `.env` | Notes |
 | --- | --- | --- |
@@ -21,6 +22,7 @@ Every run, in order:
 | `adsblol_aircraft` | none | snapshots around configured airports; aircraft flagged private (PIA, LADD) and TIS-B tracks are dropped |
 | `dma_ais` | none | one daily file (about 600 MB) per day; tankers in three Danish zones by default |
 | `sec_companyfacts`, `sec_submissions` | `SEC_USER_AGENT` | the SEC asks for a declared name and email in the User-Agent |
+| `sec_company_tickers` | `SEC_USER_AGENT` | the SEC's ticker and company-name map, one request; reports and `decide` show the names |
 | `massive_prices`, `massive_corporate_actions` | `MASSIVE_API_KEY` | restricted: only after the owner logs a feed exception for a private book; 5 requests a minute |
 
 Collector options (airports, zones, tickers, bounding boxes) default to

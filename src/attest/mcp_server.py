@@ -29,6 +29,7 @@ from typing import Any
 from attest import switches
 from attest.core import DISCLAIMER, AttestError, parse_iso, sha256_hex
 from attest.ledger import Ledger
+from attest.names import company_names
 from attest.paper import book_record
 from attest.registry import Registry, load_registry
 from attest.store import EvidenceStore, Record
@@ -264,10 +265,13 @@ class Assistant:
                     n += len(recs)
                     flags.update(f for r in recs for f in r.quality_flags)
                 out_labels.append(item)
+            ib = idea.body
+            company = company_names(st, [ib["ticker"]], as_of=datetime.now(UTC)).get(
+                ib["ticker"].upper())
         finally:
             st.close()
-        ib = idea.body
         return self._envelope({"idea": {"entry_hash": idea.entry_hash, "ticker": ib["ticker"],
+                                        "company": company,
                                         "direction": ib["direction"],
                                         "trade_type": ib["trade_type"],
                                         "decision_time": ib["decision_time"],
